@@ -1,0 +1,58 @@
+@model Instrument
+
+<div class="max-w-2xl mx-auto px-6 py-8">
+    <div class="flex items-center gap-3 mb-8">
+        <a href="/Instruments" class="text-text-muted hover:text-accent transition-colors text-sm">← Strumenti</a>
+        <span class="text-text-muted">/</span>
+        <h1 class="page-title">@(Model.Id == 0 ? "Nuovo Strumento" : $"Modifica {Model.Ticker}")</h1>
+    </div>
+
+    <form asp-action="@(Model.Id == 0 ? "Create" : "Edit")" method="post" class="card space-y-5">
+        @Html.AntiForgeryToken()
+        @if (Model.Id != 0) { <input type="hidden" asp-for="Id" /> }
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label asp-for="Ticker" class="block text-xs text-text-muted mb-1.5">Ticker *</label>
+                <input asp-for="Ticker" class="input uppercase" placeholder="Es. VWCE" />
+                <span asp-validation-for="Ticker" class="text-xs text-negative mt-1 block"></span>
+            </div>
+            <div>
+                <label asp-for="Type" class="block text-xs text-text-muted mb-1.5">Tipo *</label>
+                <select asp-for="Type" asp-items="Html.GetEnumSelectList<InstrumentType>()" class="select"></select>
+            </div>
+        </div>
+
+        <div>
+            <label asp-for="Name" class="block text-xs text-text-muted mb-1.5">Nome completo *</label>
+            <input asp-for="Name" class="input" placeholder="Es. Vanguard FTSE All-World UCITS ETF" />
+            <span asp-validation-for="Name" class="text-xs text-negative mt-1 block"></span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label asp-for="Currency" class="block text-xs text-text-muted mb-1.5">Valuta</label>
+                <input asp-for="Currency" class="input uppercase" placeholder="EUR" />
+            </div>
+            <div>
+                <label asp-for="Exchange" class="block text-xs text-text-muted mb-1.5">Borsa</label>
+                <input asp-for="Exchange" class="input uppercase" placeholder="Es. XETRA" />
+            </div>
+        </div>
+
+        <div>
+            <label asp-for="ISIN" class="block text-xs text-text-muted mb-1.5">ISIN</label>
+            <input asp-for="ISIN" class="input uppercase" placeholder="Es. IE00B3RBWM25" />
+        </div>
+
+        <div>
+            <label asp-for="Notes" class="block text-xs text-text-muted mb-1.5">Note</label>
+            <textarea asp-for="Notes" class="input h-20 resize-none" placeholder="Note opzionali..."></textarea>
+        </div>
+
+        <div class="flex items-center gap-3 pt-2">
+            <button type="submit" class="btn-primary">@(Model.Id == 0 ? "Aggiungi strumento" : "Salva modifiche")</button>
+            <a href="/Instruments" class="btn-ghost">Annulla</a>
+        </div>
+    </form>
+</div>

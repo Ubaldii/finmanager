@@ -1,0 +1,5 @@
+@model Instrument
+@{
+    ViewData["Title"] = $"Modifica {Model.Ticker}";
+}
+@await Html.PartialAsync("_Form", Model)

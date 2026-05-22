@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply bg-bg-base text-text-primary;
+  }
+  body {
+    @apply bg-bg-base text-text-primary antialiased;
+    font-family: 'Inter', sans-serif;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2a2a2a #0a0a0a;
+  }
+  ::selection {
+    background: rgba(124,58,237,.35);
+    color: #f0f0f0;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-bg-card border border-bg-border rounded-xl p-5;
+  }
+
+  /* Bottone primario: viola pieno */
+  .btn-primary {
+    @apply bg-accent text-white font-semibold px-4 py-2 rounded-lg text-sm
+           hover:bg-accent-light transition-colors duration-150
+           disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+
+  /* Bottone ghost: bordo, diventa viola al hover */
+  .btn-ghost {
+    @apply border border-bg-border text-text-secondary px-4 py-2 rounded-lg text-sm
+           hover:border-accent hover:text-accent transition-colors duration-150;
+  }
+
+  /* Bottone danger */
+  .btn-danger {
+    @apply bg-negative/10 text-negative border border-negative/30 px-4 py-2 rounded-lg text-sm
+           hover:bg-negative/20 transition-colors duration-150;
+  }
+
+  /* Input / Select */
+  .input {
+    @apply bg-bg-surface border border-bg-border text-text-primary rounded-lg px-3 py-2 text-sm w-full
+           focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30
+           transition-colors duration-150 placeholder:text-text-muted;
+  }
+  .select {
+    @apply bg-bg-surface border border-bg-border text-text-primary rounded-lg px-3 py-2 text-sm w-full
+           focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30
+           transition-colors duration-150;
+  }
+
+  /* P&L badges */
+  .badge-positive { @apply text-positive font-mono text-sm; }
+  .badge-negative { @apply text-negative font-mono text-sm; }
+  .badge-neutral  { @apply text-text-muted font-mono text-sm; }
+
+  /* Tabelle */
+  .table-header {
+    @apply text-xs text-text-muted uppercase tracking-wider font-medium py-3 px-4 border-b border-bg-border;
+  }
+  .table-cell {
+    @apply py-3 px-4 text-sm border-b border-bg-border/50;
+  }
+
+  /* Tipografia pagina */
+  .page-title    { @apply text-2xl font-bold text-text-primary tracking-tight; }
+  .page-subtitle { @apply text-sm text-text-muted; }
+
+  /* KPI */
+  .kpi-value { @apply text-3xl font-bold font-mono text-text-primary; }
+  .kpi-label { @apply text-xs text-text-muted uppercase tracking-wider; }
+}
+
+@layer utilities {
+  /* Anello viola sottile su focus per elementi non-input */
+  .ring-accent { box-shadow: 0 0 0 2px rgba(124,58,237,.45); }
+}

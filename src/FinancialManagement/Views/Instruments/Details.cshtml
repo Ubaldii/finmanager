@@ -1,0 +1,195 @@
+@model Instrument
+@{
+    ViewData["Title"] = Model.Ticker;
+    var position = (FinancialManagement.ViewModels.PositionViewModel)ViewBag.Position;
+    var history = (List<FinancialManagement.Models.PriceSnapshot>)ViewBag.History;
+    string Fmt(decimal v) => v.ToString("N2");
+    string FmtPct(decimal v) => v.ToString("+0.00;-0.00") + "%";
+    string PnlClass(decimal v) => v >= 0 ? "badge-positive" : "badge-negative";
+}
+
+<div class="max-w-5xl mx-auto px-6 py-8">
+    <div class="flex items-center gap-3 mb-8">
+        <a href="/Instruments" class="text-text-muted hover:text-accent transition-colors text-sm">← Strumenti</a>
+        <span class="text-text-muted">/</span>
+        <h1 class="page-title">@Model.Ticker</h1>
+        <span class="text-sm text-text-muted">@Model.Name</span>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        @* Posizione *@
+        <div class="card space-y-3">
+            <h2 class="text-xs text-text-muted uppercase tracking-wider font-semibold mb-3">Posizione</h2>
+            <div class="flex justify-between">
+                <span class="text-sm text-text-muted">PMC</span>
+                <span class="font-mono text-sm">@(position.PMC > 0 ? $"{Model.Currency} {Fmt(position.PMC)}" : "—")</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-sm text-text-muted">Prezzo attuale</span>
+                <span class="font-mono text-sm">@(position.CurrentPrice.HasValue ? $"{Model.Currency} {Fmt(position.CurrentPrice.Value)}" : "—")</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-sm text-text-muted">Quantità aperta</span>
+                <span class="font-mono text-sm">@position.OpenQuantity.ToString("0.########")</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-sm text-text-muted">Investito</span>
+                <span class="font-mono text-sm">€@Fmt(position.CurrentInvested)</span>
+            </div>
+            <div class="flex justify-between border-t border-bg-border pt-3">
+                <span class="text-sm text-text-muted">P&L</span>
+                @if (position.CurrentPrice.HasValue)
+                {
+                    <div class="text-right">
+                        <div class="@PnlClass(position.UnrealizedPnl) font-mono text-sm">€@Fmt(position.UnrealizedPnl)</div>
+                        <div class="@PnlClass(position.UnrealizedPnlPct) font-mono text-xs">@FmtPct(position.UnrealizedPnlPct)</div>
+                    </div>
+                }
+                else
+                {
+                    <span class="badge-neutral">—</span>
+                }
+            </div>
+        </div>
+
+        @* Info strumento *@
+        <div class="card space-y-3">
+            <h2 class="text-xs text-text-muted uppercase tracking-wider font-semibold mb-3">Info</h2>
+            <div class="flex justify-between">
+                <span class="text-sm text-text-muted">Tipo</span>
+                <span class="text-sm">@Model.Type</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-sm text-text-muted">Valuta</span>
+                <span class="font-mono text-sm">@Model.Currency</span>
+            </div>
+            @if (!string.IsNullOrEmpty(Model.Exchange))
+            {
+                <div class="flex justify-between">
+                    <span class="text-sm text-text-muted">Borsa</span>
+                    <span class="font-mono text-sm">@Model.Exchange</span>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(Model.ISIN))
+            {
+                <div class="flex justify-between">
+                    <span class="text-sm text-text-muted">ISIN</span>
+                    <span class="font-mono text-xs">@Model.ISIN</span>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(Model.Exchange))
+            {
+                <a href="https://www.tradingview.com/symbols/@(Model.Exchange)-@(Model.Ticker)/" target="_blank"
+                   class="block text-center text-xs border border-bg-border rounded-lg py-2 text-text-muted hover:border-accent hover:text-accent transition-colors mt-3">
+                    Apri su TradingView →
+                </a>
+            }
+        </div>
+
+        @* Azioni *@
+        <div class="card flex flex-col gap-3">
+            <h2 class="text-xs text-text-muted uppercase tracking-wider font-semibold mb-1">Azioni</h2>
+            <a href="/Instruments/Edit/@Model.Id" class="btn-ghost text-center">Modifica</a>
+            <a href="/Trades/Create?instrumentId=@Model.Id" class="btn-primary text-center">+ Nuovo Trade</a>
+            <form method="post" action="/Instruments/Delete/@Model.Id" class="mt-auto" onsubmit="return confirm('Eliminare @Model.Ticker e tutti i suoi dati?')">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn-danger w-full">Elimina strumento</button>
+            </form>
+        </div>
+    </div>
+
+    @* Grafico storico prezzi *@
+    @if (history.Any())
+    {
+        <div class="card">
+            <h2 class="text-sm font-semibold text-text-primary mb-4">Storico Prezzi (14 giorni)</h2>
+            <canvas id="price-chart" height="80"></canvas>
+        </div>
+    }
+    else
+    {
+        <div class="card text-center py-8">
+            <p class="text-text-muted text-sm">Nessuno storico prezzi. Aggiorna i prezzi dalla Dashboard.</p>
+        </div>
+    }
+</div>
+
+@if (history.Any())
+{
+    @section Scripts {
+    <script>
+    const labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(history.Select(h => h.FetchedAt.ToLocalTime().ToString("dd/MM HH:mm"))));
+    const prices = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(history.Select(h => h.Price)));
+
+    const ctx = document.getElementById('price-chart').getContext('2d');
+
+    function drawChart(labels, data) {
+        const w = ctx.canvas.offsetWidth;
+        const h = ctx.canvas.offsetHeight;
+        ctx.canvas.width = w;
+        ctx.canvas.height = h;
+
+        const pad = { t: 12, r: 12, b: 28, l: 52 };
+        const cw = w - pad.l - pad.r;
+        const ch = h - pad.t - pad.b;
+
+        const min = Math.min(...data) * 0.999;
+        const max = Math.max(...data) * 1.001;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Grid lines
+        ctx.strokeStyle = '#2a2a2a';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+            const y = pad.t + (ch / 4) * i;
+            ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + cw, y); ctx.stroke();
+            const val = max - (max - min) * (i / 4);
+            ctx.fillStyle = '#606060';
+            ctx.font = '10px JetBrains Mono, monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(val.toFixed(2), pad.l - 6, y + 3);
+        }
+
+        // Line
+        const pts = data.map((v, i) => ({
+            x: pad.l + (cw / (data.length - 1)) * i,
+            y: pad.t + ch - ((v - min) / (max - min)) * ch,
+        }));
+
+        const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch);
+        grad.addColorStop(0, 'rgba(229,229,229,0.15)');
+        grad.addColorStop(1, 'rgba(229,229,229,0)');
+
+        ctx.beginPath();
+        pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.lineTo(pts[pts.length-1].x, pad.t + ch);
+        ctx.lineTo(pts[0].x, pad.t + ch);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.strokeStyle = '#e5e5e5';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // X labels
+        const step = Math.max(1, Math.floor(data.length / 6));
+        ctx.fillStyle = '#606060';
+        ctx.font = '10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        labels.forEach((l, i) => {
+            if (i % step === 0 || i === data.length - 1) {
+                ctx.fillText(l, pts[i].x, h - 6);
+            }
+        });
+    }
+
+    const ro = new ResizeObserver(() => drawChart(labels, prices));
+    ro.observe(document.getElementById('price-chart'));
+    drawChart(labels, prices);
+    </script>
+    }
+}

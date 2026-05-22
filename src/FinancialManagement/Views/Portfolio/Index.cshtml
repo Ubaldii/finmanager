@@ -1,0 +1,171 @@
+@model List<FinancialManagement.ViewModels.PositionViewModel>
+@{
+    ViewData["Title"] = "Portfolio";
+    string Fmt(decimal v) => v.ToString("N2");
+    string FmtPct(decimal v) => v.ToString("+0.00;-0.00") + "%";
+    string PnlClass(decimal v) => v >= 0 ? "badge-positive" : "badge-negative";
+    DateTime? lastUpdate = ViewBag.LastPriceUpdate;
+    decimal totalInvested = Model.Sum(p => p.CurrentInvested);
+    decimal totalValue = Model.Sum(p => p.CurrentValue);
+    decimal totalPnl = Model.Sum(p => p.UnrealizedPnl);
+    decimal totalPnlPct = totalInvested > 0 ? totalPnl / totalInvested * 100 : 0;
+}
+
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="page-title">Portfolio</h1>
+            @if (lastUpdate.HasValue)
+            {
+                <p class="page-subtitle mt-1">Prezzi aggiornati: @lastUpdate.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+            }
+        </div>
+        <div class="flex items-center gap-3">
+            <button id="btn-update-prices" onclick="updatePrices()" class="btn-primary flex items-center gap-2">
+                <svg id="price-spinner" class="w-4 h-4 hidden animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                Aggiorna prezzi
+            </button>
+        </div>
+    </div>
+
+    @* Summary row *@
+    @if (Model.Any() && totalValue > 0)
+    {
+        <div class="grid grid-cols-3 gap-4 mb-8">
+            <div class="card">
+                <p class="kpi-label mb-2">Totale Investito</p>
+                <p class="kpi-value">€@Fmt(totalInvested)</p>
+            </div>
+            <div class="card">
+                <p class="kpi-label mb-2">Valore Attuale</p>
+                <p class="kpi-value @(totalValue >= totalInvested ? "text-positive" : "text-negative")">€@Fmt(totalValue)</p>
+            </div>
+            <div class="card">
+                <p class="kpi-label mb-2">P&L Totale</p>
+                <p class="kpi-value @PnlClass(totalPnl)">€@Fmt(totalPnl)</p>
+                <p class="@PnlClass(totalPnlPct) text-sm mt-1">@FmtPct(totalPnlPct)</p>
+            </div>
+        </div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div class="card text-center py-16">
+            <p class="text-text-muted text-sm mb-4">Nessuna posizione. <a href="/Instruments" class="text-accent hover:underline">Aggiungi strumenti</a> e registra trade.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card overflow-hidden p-0">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b border-bg-border">
+                        <th class="table-header text-left">Ticker</th>
+                        <th class="table-header text-right">PMC</th>
+                        <th class="table-header text-right">Prezzo</th>
+                        <th class="table-header text-right">PMC vs Prezzo</th>
+                        <th class="table-header text-right">Qtà</th>
+                        <th class="table-header text-right">Investito</th>
+                        <th class="table-header text-right">Valore</th>
+                        <th class="table-header text-right">P&L €</th>
+                        <th class="table-header text-right">P&L %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var pos in Model)
+                    {
+                        var inst = pos.Instrument;
+                        // PMC vs Prezzo: negativo = prezzo sotto PMC (acquisto a sconto, verde)
+                        decimal pmcVsCurrent = pos.PmcVsCurrentPct;
+                        string pmcVsClass = pmcVsCurrent <= 0 ? "text-positive" : "text-negative";
+                        <tr class="hover:bg-bg-hover transition-colors">
+                            <td class="table-cell">
+                                <a href="/Instruments/Details/@inst.Id" class="font-mono font-semibold text-text-primary hover:text-accent transition-colors">
+                                    @inst.Ticker
+                                </a>
+                                <span class="text-xs text-text-muted ml-2">@inst.Currency</span>
+                            </td>
+                            <td class="table-cell text-right font-mono text-sm">@(pos.PMC > 0 ? Fmt(pos.PMC) : "—")</td>
+                            <td class="table-cell text-right font-mono text-sm">
+                                @(pos.CurrentPrice.HasValue ? Fmt(pos.CurrentPrice.Value) : "—")
+                            </td>
+                            <td class="table-cell text-right font-mono text-sm">
+                                @if (pos.CurrentPrice.HasValue && pos.PMC > 0)
+                                {
+                                    <span class="@pmcVsClass font-semibold">@FmtPct(pmcVsCurrent)</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-neutral">—</span>
+                                }
+                            </td>
+                            <td class="table-cell text-right font-mono text-sm">@pos.OpenQuantity.ToString("0.########")</td>
+                            <td class="table-cell text-right font-mono text-sm">€@Fmt(pos.CurrentInvested)</td>
+                            <td class="table-cell text-right font-mono text-sm">
+                                @(pos.CurrentValue > 0 ? $"€{Fmt(pos.CurrentValue)}" : "—")
+                            </td>
+                            <td class="table-cell text-right">
+                                @if (pos.CurrentPrice.HasValue)
+                                {
+                                    <span class="@PnlClass(pos.UnrealizedPnl) font-mono text-sm">€@Fmt(pos.UnrealizedPnl)</span>
+                                }
+                                else { <span class="badge-neutral">—</span> }
+                            </td>
+                            <td class="table-cell text-right">
+                                @if (pos.CurrentPrice.HasValue)
+                                {
+                                    <span class="@PnlClass(pos.UnrealizedPnlPct) font-mono text-sm">@FmtPct(pos.UnrealizedPnlPct)</span>
+                                }
+                                else { <span class="badge-neutral">—</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot class="border-t-2 border-bg-border">
+                    <tr>
+                        <td colspan="5" class="table-cell text-xs text-text-muted">Totale</td>
+                        <td class="table-cell text-right font-mono text-sm font-semibold">€@Fmt(totalInvested)</td>
+                        <td class="table-cell text-right font-mono text-sm font-semibold">@(totalValue > 0 ? $"€{Fmt(totalValue)}" : "—")</td>
+                        <td class="table-cell text-right">
+                            @if (totalValue > 0)
+                            {
+                                <span class="@PnlClass(totalPnl) font-mono text-sm font-semibold">€@Fmt(totalPnl)</span>
+                            }
+                        </td>
+                        <td class="table-cell text-right">
+                            @if (totalValue > 0)
+                            {
+                                <span class="@PnlClass(totalPnlPct) font-mono text-sm font-semibold">@FmtPct(totalPnlPct)</span>
+                            }
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+async function updatePrices() {
+    const btn = document.getElementById('btn-update-prices');
+    const spinner = document.getElementById('price-spinner');
+    btn.disabled = true;
+    spinner.classList.remove('hidden');
+    try {
+        const res = await fetch('/Portfolio/UpdatePrices', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message, data.success ? 'success' : 'error');
+        if (data.success) setTimeout(() => location.reload(), 1500);
+    } catch {
+        showToast('Errore durante l\'aggiornamento prezzi.', 'error');
+    } finally {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+    }
+}
+</script>
+}

@@ -1,0 +1,101 @@
+@model List<Trade>
+@{
+    ViewData["Title"] = "Trade";
+    string filter = ViewBag.Filter ?? "all";
+    string Fmt(decimal v) => v.ToString("N4");
+    string FmtQty(decimal v) => v.ToString("0.########");
+}
+
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="page-title">Trade</h1>
+            <p class="page-subtitle mt-1">@Model.Count operazion/i</p>
+        </div>
+        <a href="/Trades/Create" class="btn-primary">+ Nuovo Trade</a>
+    </div>
+
+    @if (TempData["Success"] is string msg)
+    {
+        <div class="mb-4 px-4 py-3 rounded-lg bg-positive/10 border border-positive/30 text-positive text-sm">@msg</div>
+    }
+
+    @* Filter tabs *@
+    <div class="flex gap-1 mb-6 bg-bg-surface border border-bg-border rounded-lg p-1 w-fit">
+        @foreach (var (label, val) in new[] { ("Tutti", "all"), ("Aperti", "open"), ("Chiusi", "closed") })
+        {
+            <a href="/Trades?filter=@val"
+               class="px-4 py-1.5 rounded-md text-sm transition-colors @(filter == val ? "bg-accent text-bg-base font-semibold" : "text-text-muted hover:text-text-primary")">
+                @label
+            </a>
+        }
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="card text-center py-16">
+            <p class="text-text-muted text-sm mb-4">Nessun trade trovato.</p>
+            <a href="/Trades/Create" class="btn-primary">Registra il primo trade</a>
+        </div>
+    }
+    else
+    {
+        <div class="card overflow-hidden p-0">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b border-bg-border">
+                        <th class="table-header text-left">Data</th>
+                        <th class="table-header text-left">Ticker</th>
+                        <th class="table-header text-center">Tipo</th>
+                        <th class="table-header text-right">Qtà</th>
+                        <th class="table-header text-right">Prezzo entrata</th>
+                        <th class="table-header text-right">Prezzo uscita</th>
+                        <th class="table-header text-right">Investito</th>
+                        <th class="table-header text-center">Azioni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model)
+                    {
+                        decimal invested = t.EntryPrice * t.Quantity;
+                        <tr class="hover:bg-bg-hover transition-colors">
+                            <td class="table-cell font-mono text-xs text-text-muted">@t.EntryDate.ToString("dd/MM/yyyy")</td>
+                            <td class="table-cell">
+                                <a href="/Instruments/Details/@t.InstrumentId" class="font-mono font-semibold text-text-primary hover:text-accent transition-colors">
+                                    @t.Instrument.Ticker
+                                </a>
+                            </td>
+                            <td class="table-cell text-center">
+                                <span class="text-xs px-2 py-0.5 rounded font-bold @(t.Direction == TradeDirection.Buy ? "bg-positive/15 text-positive" : "bg-negative/15 text-negative")">
+                                    @(t.Direction == TradeDirection.Buy ? "BUY" : "SELL")
+                                </span>
+                            </td>
+                            <td class="table-cell text-right font-mono text-sm">@FmtQty(t.Quantity)</td>
+                            <td class="table-cell text-right font-mono text-sm">@Fmt(t.EntryPrice)</td>
+                            <td class="table-cell text-right font-mono text-sm">
+                                @if (t.ExitPrice.HasValue)
+                                {
+                                    @Fmt(t.ExitPrice.Value)
+                                }
+                                else
+                                {
+                                    <span class="text-text-muted">Aperto</span>
+                                }
+                            </td>
+                            <td class="table-cell text-right font-mono text-sm">€@invested.ToString("N2")</td>
+                            <td class="table-cell text-center">
+                                <div class="flex items-center justify-center gap-2">
+                                    <a href="/Trades/Edit/@t.Id" class="text-xs text-text-muted hover:text-accent transition-colors">Edit</a>
+                                    <form method="post" action="/Trades/Delete/@t.Id" onsubmit="return confirm('Eliminare questo trade?')">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="text-xs text-text-muted hover:text-negative transition-colors">Del</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

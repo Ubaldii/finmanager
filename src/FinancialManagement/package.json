@@ -1,0 +1,11 @@
+{
+  "name": "financial-management",
+  "version": "1.0.0",
+  "scripts": {
+    "watch": "node ./node_modules/tailwindcss/lib/cli.js -i ./wwwroot/css/app.css -o ./wwwroot/css/output.css --watch",
+    "build": "node ./node_modules/tailwindcss/lib/cli.js -i ./wwwroot/css/app.css -o ./wwwroot/css/output.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.0"
+  }
+}

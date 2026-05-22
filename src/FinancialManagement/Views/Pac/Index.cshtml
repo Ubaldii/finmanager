@@ -1,0 +1,193 @@
+@model PacCalculatorViewModel
+@{
+    ViewData["Title"] = "Calcolatore PAC";
+    string Fmt(decimal v) => v.ToString("N2");
+    string FmtPct(decimal v) => v.ToString("+0.00;-0.00") + "%";
+}
+
+<div class="max-w-5xl mx-auto px-6 py-8">
+    <div class="mb-8">
+        <h1 class="page-title">Calcolatore PAC</h1>
+        <p class="page-subtitle mt-1">Calcola la distribuzione del tuo investimento periodico</p>
+    </div>
+
+    @* Input totale *@
+    <div class="card mb-6">
+        <div class="flex items-end gap-6">
+            <div class="flex-1">
+                <label class="block text-xs text-text-muted mb-1.5">Importo totale da investire (€)</label>
+                <input id="total-amount" type="number" step="0.01" min="0" value="400"
+                       class="input font-mono text-lg w-full max-w-xs"
+                       oninput="recalculate()" />
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-text-muted mb-1">Residuo</p>
+                <p id="residual" class="font-mono text-lg text-text-primary">€0.00</p>
+            </div>
+        </div>
+    </div>
+
+    @* Instruments table *@
+    <div class="card overflow-hidden p-0 mb-6">
+        <table class="w-full" id="pac-table">
+            <thead>
+                <tr class="border-b border-bg-border">
+                    <th class="table-header text-center w-10">
+                        <input type="checkbox" id="select-all" onchange="toggleAll(this)" class="accent-accent cursor-pointer" />
+                    </th>
+                    <th class="table-header text-left">Strumento</th>
+                    <th class="table-header text-right">PMC</th>
+                    <th class="table-header text-right">Prezzo</th>
+                    <th class="table-header text-right">PMC vs Prezzo</th>
+                    <th class="table-header text-center w-20">Peso</th>
+                    <th class="table-header text-right">Importo (€)</th>
+                    <th class="table-header text-right">Quote</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < Model.Items.Count; i++)
+                {
+                    var item = Model.Items[i];
+                    decimal pmcVsCurrent = item.PmcVsCurrentPct;
+                    string pmcClass = pmcVsCurrent <= 0 ? "text-positive" : "text-negative";
+                    <tr class="hover:bg-bg-hover transition-colors pac-row" data-id="@item.InstrumentId" data-price="@(item.CurrentPrice?.ToString("F8", System.Globalization.CultureInfo.InvariantCulture) ?? "0")">
+                        <td class="table-cell text-center">
+                            <input type="checkbox" class="pac-select accent-accent cursor-pointer" onchange="recalculate()" />
+                        </td>
+                        <td class="table-cell">
+                            <div class="font-mono font-semibold text-sm text-text-primary">@item.Ticker</div>
+                            <div class="text-xs text-text-muted truncate max-w-[160px]">@item.Name</div>
+                        </td>
+                        <td class="table-cell text-right font-mono text-sm">@(item.PMC > 0 ? Fmt(item.PMC) : "—")</td>
+                        <td class="table-cell text-right font-mono text-sm">@(item.CurrentPrice.HasValue ? Fmt(item.CurrentPrice.Value) : "—")</td>
+                        <td class="table-cell text-right font-mono text-sm">
+                            @if (item.CurrentPrice.HasValue && item.PMC > 0)
+                            {
+                                <span class="@pmcClass font-semibold">@FmtPct(pmcVsCurrent)</span>
+                            }
+                            else
+                            {
+                                <span class="badge-neutral">—</span>
+                            }
+                        </td>
+                        <td class="table-cell text-center">
+                            <input type="number" min="1" value="1" class="pac-weight input text-center w-16 font-mono"
+                                   oninput="recalculate()" />
+                        </td>
+                        <td class="table-cell text-right">
+                            <input type="number" step="0.01" class="pac-amount input text-right w-24 font-mono"
+                                   oninput="onAmountChange(this)" placeholder="0.00" />
+                        </td>
+                        <td class="table-cell text-right font-mono text-sm pac-shares text-text-muted">—</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="flex justify-end">
+        <button onclick="saveTrades()" class="btn-primary px-8">Salva tutti i trade</button>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const instrumentData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+    Model.Items.Select(i => new { i.InstrumentId, price = i.CurrentPrice })
+));
+
+function getSelected() {
+    return [...document.querySelectorAll('.pac-row')].filter(row => row.querySelector('.pac-select').checked);
+}
+
+function recalculate() {
+    const total = parseFloat(document.getElementById('total-amount').value) || 0;
+    const rows = getSelected();
+    if (rows.length === 0) {
+        document.getElementById('residual').textContent = '€' + total.toFixed(2);
+        return;
+    }
+
+    const weights = rows.map(r => parseInt(r.querySelector('.pac-weight').value) || 1);
+    const totalWeight = weights.reduce((a, b) => a + b, 0);
+
+    let allocated = 0;
+    rows.forEach((row, i) => {
+        const amount = (weights[i] / totalWeight) * total;
+        const amountInput = row.querySelector('.pac-amount');
+        amountInput.value = amount.toFixed(2);
+        updateShares(row, amount);
+        allocated += amount;
+    });
+
+    // Clear unselected
+    document.querySelectorAll('.pac-row').forEach(row => {
+        if (!row.querySelector('.pac-select').checked) {
+            row.querySelector('.pac-amount').value = '';
+            row.querySelector('.pac-shares').textContent = '—';
+        }
+    });
+
+    document.getElementById('residual').textContent = '€' + (total - allocated).toFixed(2);
+}
+
+function onAmountChange(input) {
+    const row = input.closest('.pac-row');
+    const amount = parseFloat(input.value) || 0;
+    updateShares(row, amount);
+
+    const total = parseFloat(document.getElementById('total-amount').value) || 0;
+    const allAmounts = [...document.querySelectorAll('.pac-amount')]
+        .reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
+    document.getElementById('residual').textContent = '€' + (total - allAmounts).toFixed(2);
+}
+
+function updateShares(row, amount) {
+    const price = parseFloat(row.dataset.price) || 0;
+    const sharesEl = row.querySelector('.pac-shares');
+    if (price > 0 && amount > 0) {
+        const shares = amount / price;
+        sharesEl.textContent = shares.toFixed(8).replace(/\.?0+$/, '');
+        sharesEl.className = 'table-cell text-right font-mono text-sm pac-shares text-text-primary';
+    } else {
+        sharesEl.textContent = '—';
+        sharesEl.className = 'table-cell text-right font-mono text-sm pac-shares text-text-muted';
+    }
+}
+
+function toggleAll(checkbox) {
+    document.querySelectorAll('.pac-select').forEach(cb => cb.checked = checkbox.checked);
+    recalculate();
+}
+
+async function saveTrades() {
+    const rows = getSelected();
+    if (rows.length === 0) { showToast('Seleziona almeno uno strumento.', 'info'); return; }
+
+    const trades = rows.map(row => {
+        const id = parseInt(row.dataset.id);
+        const price = parseFloat(row.dataset.price) || 0;
+        const amount = parseFloat(row.querySelector('.pac-amount').value) || 0;
+        const quantity = price > 0 ? amount / price : 0;
+        return { instrumentId: id, price, quantity };
+    }).filter(t => t.quantity > 0 && t.price > 0);
+
+    if (trades.length === 0) { showToast('Importi o prezzi non validi.', 'error'); return; }
+
+    try {
+        const res = await fetch('/Pac/SaveTrades', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ trades }),
+        });
+        const data = await res.json();
+        showToast(data.message, data.success ? 'success' : 'error');
+        if (data.success) setTimeout(() => window.location.href = '/Trades', 1500);
+    } catch {
+        showToast('Errore durante il salvataggio.', 'error');
+    }
+}
+
+recalculate();
+</script>
+}

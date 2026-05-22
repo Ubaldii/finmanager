@@ -1,0 +1,81 @@
+@model Trade
+
+<div class="max-w-2xl mx-auto px-6 py-8">
+    <div class="flex items-center gap-3 mb-8">
+        <a href="/Trades" class="text-text-muted hover:text-accent transition-colors text-sm">← Trade</a>
+        <span class="text-text-muted">/</span>
+        <h1 class="page-title">@(Model.Id == 0 ? "Nuovo Trade" : "Modifica Trade")</h1>
+    </div>
+
+    <form asp-action="@(Model.Id == 0 ? "Create" : "Edit")" method="post" class="card space-y-5">
+        @Html.AntiForgeryToken()
+        @if (Model.Id != 0) { <input type="hidden" asp-for="Id" /> }
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label asp-for="InstrumentId" class="block text-xs text-text-muted mb-1.5">Strumento *</label>
+                <select asp-for="InstrumentId" asp-items="ViewBag.Instruments" class="select">
+                    <option value="">— seleziona —</option>
+                </select>
+                <span asp-validation-for="InstrumentId" class="text-xs text-negative mt-1 block"></span>
+            </div>
+            <div>
+                <label asp-for="Direction" class="block text-xs text-text-muted mb-1.5">Tipo *</label>
+                <select asp-for="Direction" asp-items="Html.GetEnumSelectList<TradeDirection>()" class="select"></select>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label asp-for="EntryDate" class="block text-xs text-text-muted mb-1.5">Data entrata *</label>
+                <input asp-for="EntryDate" type="date" class="input" />
+                <span asp-validation-for="EntryDate" class="text-xs text-negative mt-1 block"></span>
+            </div>
+            <div>
+                <label asp-for="Quantity" class="block text-xs text-text-muted mb-1.5">Quantità *</label>
+                <input asp-for="Quantity" type="number" step="any" class="input font-mono" placeholder="0.00" />
+                <span asp-validation-for="Quantity" class="text-xs text-negative mt-1 block"></span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label asp-for="EntryPrice" class="block text-xs text-text-muted mb-1.5">Prezzo entrata *</label>
+                <input asp-for="EntryPrice" type="number" step="any" class="input font-mono" placeholder="0.00" />
+                <span asp-validation-for="EntryPrice" class="text-xs text-negative mt-1 block"></span>
+            </div>
+            <div>
+                <label asp-for="ExitPrice" class="block text-xs text-text-muted mb-1.5">Prezzo uscita</label>
+                <input asp-for="ExitPrice" type="number" step="any" class="input font-mono" placeholder="Vuoto = posizione aperta" />
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label asp-for="ExitDate" class="block text-xs text-text-muted mb-1.5">Data uscita</label>
+                <input asp-for="ExitDate" type="date" class="input" />
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label asp-for="StopLoss" class="block text-xs text-text-muted mb-1.5">Stop Loss</label>
+                <input asp-for="StopLoss" type="number" step="any" class="input font-mono" placeholder="Opzionale" />
+            </div>
+            <div>
+                <label asp-for="TakeProfit" class="block text-xs text-text-muted mb-1.5">Take Profit</label>
+                <input asp-for="TakeProfit" type="number" step="any" class="input font-mono" placeholder="Opzionale" />
+            </div>
+        </div>
+
+        <div>
+            <label asp-for="Notes" class="block text-xs text-text-muted mb-1.5">Note</label>
+            <textarea asp-for="Notes" class="input h-20 resize-none" placeholder="Note opzionali..."></textarea>
+        </div>
+
+        <div class="flex items-center gap-3 pt-2">
+            <button type="submit" class="btn-primary">@(Model.Id == 0 ? "Registra trade" : "Salva modifiche")</button>
+            <a href="/Trades" class="btn-ghost">Annulla</a>
+        </div>
+    </form>
+</div>

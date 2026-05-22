@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — FinManager</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/output.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/radial-menu.css" asp-append-version="true" />
+</head>
+<body class="min-h-screen pb-40">
+
+    <div id="toast-container" class="fixed top-5 right-5 z-[200] flex flex-col gap-2 pointer-events-none"></div>
+
+    <main>
+        @RenderBody()
+    </main>
+
+    @* Radial menu mount point *@
+    <div id="radial-menu"></div>
+
+    <script src="~/js/radial-menu.js" asp-append-version="true"></script>
+    <script src="~/js/toast.js" asp-append-version="true"></script>
+    <script>
+    (function () {
+        var ctrl = '@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "Dashboard")';
+        var sections = [
+            { id: 'Dashboard',   label: 'Dashboard',    url: '/Dashboard'   },
+            { id: 'Instruments', label: 'Strumenti',    url: '/Instruments' },
+            { id: 'Trades',      label: 'Trade',        url: '/Trades'      },
+            { id: 'Portfolio',   label: 'Portfolio',    url: '/Portfolio'   },
+            { id: 'Pac',         label: 'PAC',          url: '/Pac'         },
+            { id: 'Settings',    label: 'Impostazioni', url: '/Settings'    },
+        ];
+        var active = sections.find(function(s){ return s.id === ctrl; }) || sections[0];
+        RadialMenu.mount('#radial-menu', {
+            sections:   sections,
+            activeId:   active.id,
+            fabLabel:   active.label.toUpperCase(),
+            onNavigate: function(s){ window.location.href = s.url; }
+        });
+    })();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

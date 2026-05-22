@@ -1,0 +1,153 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    string Fmt(decimal v) => v.ToString("N2");
+    string FmtPct(decimal v) => v.ToString("+0.00;-0.00") + "%";
+    string PnlClass(decimal v) => v >= 0 ? "badge-positive" : "badge-negative";
+}
+
+<div class="max-w-7xl mx-auto px-6 py-8">
+
+    @* Header *@
+    <div class="flex items-start justify-between mb-8">
+        <div>
+            <h1 class="page-title">Dashboard</h1>
+            <p class="page-subtitle mt-1">@DateTime.Now.ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("it-IT"))</p>
+        </div>
+        <div class="flex items-center gap-3">
+            @if (Model.LastPriceUpdate.HasValue)
+            {
+                <span class="text-xs text-text-muted">Prezzi: @Model.LastPriceUpdate.Value.ToLocalTime().ToString("HH:mm")</span>
+            }
+            <button id="btn-update-prices" onclick="updatePrices()" class="btn-primary flex items-center gap-2">
+                <svg id="price-spinner" class="w-4 h-4 hidden animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                Aggiorna prezzi
+            </button>
+        </div>
+    </div>
+
+    @* KPI Cards *@
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <div class="card">
+            <p class="kpi-label mb-2">Totale Investito</p>
+            <p class="kpi-value">€@Fmt(Model.TotalInvested)</p>
+        </div>
+        <div class="card">
+            <p class="kpi-label mb-2">Valore Attuale</p>
+            <p class="kpi-value @(Model.TotalCurrentValue > 0 ? (Model.TotalCurrentValue >= Model.TotalInvested ? "text-positive" : "text-negative") : "")">
+                @(Model.TotalCurrentValue > 0 ? $"€{Fmt(Model.TotalCurrentValue)}" : "—")
+            </p>
+        </div>
+        <div class="card">
+            <p class="kpi-label mb-2">P&L Non Realizzato</p>
+            @if (Model.TotalCurrentValue > 0)
+            {
+                <p class="kpi-value @PnlClass(Model.TotalUnrealizedPnl)">
+                    €@Fmt(Model.TotalUnrealizedPnl)
+                </p>
+                <p class="@PnlClass(Model.TotalUnrealizedPnlPct) text-sm mt-1">@FmtPct(Model.TotalUnrealizedPnlPct)</p>
+            }
+            else
+            {
+                <p class="kpi-value text-text-muted">—</p>
+            }
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        @* Allocazione Portfolio *@
+        <div class="lg:col-span-2">
+            <div class="card">
+                <h2 class="text-sm font-semibold text-text-primary mb-4">Allocazione Portafoglio</h2>
+                @if (Model.Positions.Any())
+                {
+                    <div class="space-y-3">
+                        @foreach (var pos in Model.Positions.OrderByDescending(p => p.CurrentValue > 0 ? p.CurrentValue : p.CurrentInvested))
+                        {
+                            decimal total = Model.Positions.Sum(p => p.CurrentValue > 0 ? p.CurrentValue : p.CurrentInvested);
+                            decimal val = pos.CurrentValue > 0 ? pos.CurrentValue : pos.CurrentInvested;
+                            decimal pct = total > 0 ? val / total * 100 : 0;
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-sm font-semibold text-text-primary">@pos.Instrument.Ticker</span>
+                                        <span class="text-xs text-text-muted">@pos.Instrument.Name</span>
+                                    </div>
+                                    <span class="font-mono text-xs text-text-secondary">@pct.ToString("0.0")%</span>
+                                </div>
+                                <div class="h-1.5 bg-bg-border rounded-full overflow-hidden">
+                                    <div class="h-full bg-accent rounded-full" style="width: @pct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-text-muted text-sm">Nessuna posizione aperta. <a href="/Instruments" class="text-accent hover:underline">Aggiungi strumenti</a> e <a href="/Trades" class="text-accent hover:underline">registra trade</a>.</p>
+                }
+            </div>
+        </div>
+
+        @* Ultimi Trade *@
+        <div class="lg:col-span-1">
+            <div class="card h-full">
+                <h2 class="text-sm font-semibold text-text-primary mb-4">Ultimi Trade</h2>
+                @if (Model.RecentTrades.Any())
+                {
+                    <div class="space-y-3">
+                        @foreach (var t in Model.RecentTrades)
+                        {
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-xs px-1.5 py-0.5 rounded font-bold @(t.Direction == TradeDirection.Buy ? "bg-positive/15 text-positive" : "bg-negative/15 text-negative")">
+                                            @(t.Direction == TradeDirection.Buy ? "BUY" : "SELL")
+                                        </span>
+                                        <span class="font-mono text-sm font-semibold">@t.Instrument.Ticker</span>
+                                    </div>
+                                    <p class="text-xs text-text-muted mt-0.5">@t.EntryDate.ToString("dd/MM/yyyy")</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="font-mono text-sm text-text-primary">@t.Quantity.ToString("0.########")</p>
+                                    <p class="font-mono text-xs text-text-muted">@@€@t.EntryPrice.ToString("N4")</p>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <a href="/Trades" class="block text-center text-xs text-text-muted hover:text-accent mt-4 transition-colors">Vedi tutti →</a>
+                }
+                else
+                {
+                    <p class="text-text-muted text-sm">Nessun trade registrato.</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+async function updatePrices() {
+    const btn = document.getElementById('btn-update-prices');
+    const spinner = document.getElementById('price-spinner');
+    btn.disabled = true;
+    spinner.classList.remove('hidden');
+    try {
+        const res = await fetch('/Dashboard/UpdatePrices', { method: 'POST', headers: { 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '' } });
+        const data = await res.json();
+        showToast(data.message, data.success ? 'success' : 'error');
+        if (data.success) setTimeout(() => location.reload(), 1500);
+    } catch {
+        showToast('Errore durante l\'aggiornamento prezzi.', 'error');
+    } finally {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+    }
+}
+</script>
+}
