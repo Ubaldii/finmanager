@@ -12,6 +12,7 @@ builder.Services.AddDbContext<AppDbContext>(opt =>
 
 builder.Services.AddHttpClient("TwelveData");
 builder.Services.AddScoped<PriceService>();
+builder.Services.AddScoped<InstrumentsService>();
 
 var app = builder.Build();
 

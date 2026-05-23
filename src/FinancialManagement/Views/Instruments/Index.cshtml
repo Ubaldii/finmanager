@@ -1,4 +1,4 @@
-@model List<FinancialManagement.ViewModels.PositionViewModel>
+@model FinancialManagement.ViewModels.InstrumentsIndexViewModel
 @{
     ViewData["Title"] = "Strumenti";
 }
@@ -7,7 +7,7 @@
     <div class="flex items-center justify-between mb-8">
         <div>
             <h1 class="page-title">Strumenti</h1>
-            <p class="page-subtitle mt-1">@Model.Count strumento/i</p>
+            <p class="page-subtitle mt-1">@Model.Positions.Count strumento/i</p>
         </div>
         <a href="/Instruments/Create" class="btn-primary">+ Aggiungi</a>
     </div>
@@ -17,7 +17,7 @@
         <div class="mb-4 px-4 py-3 rounded-lg bg-positive/10 border border-positive/30 text-positive text-sm">@msg</div>
     }
 
-    @if (!Model.Any())
+    @if (!Model.Positions.Any())
     {
         <div class="card text-center py-16">
             <p class="text-text-muted text-sm mb-4">Nessuno strumento aggiunto.</p>
@@ -39,7 +39,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var pos in Model)
+                    @foreach (var pos in Model.Positions)
                     {
                         var inst = pos.Instrument;
                         <tr class="hover:bg-bg-hover transition-colors">
@@ -58,22 +58,10 @@
                                 </span>
                             </td>
                             <td class="table-cell text-center">
-                                @{
-                                    string baseUrl = ViewBag.TradingViewBaseUrl ?? "https://www.tradingview.com/";
-                                }
                                 @if (!string.IsNullOrEmpty(inst.TradingViewUrl))
                                 {
-                                    <a href="@(baseUrl + inst.TradingViewUrl)" target="_blank"
+                                    <a href="@(Model.TradingViewBaseUrl + inst.TradingViewUrl)" target="_blank"
                                        class="text-xs font-semibold text-text-muted hover:text-accent transition-colors" title="Apri su TradingView">TV</a>
-                                }
-                                else if (!string.IsNullOrEmpty(inst.TradingViewUrl))
-                                {
-                                    <a href="@(baseUrl + "chart/" + inst.TradingViewUrl)" target="_blank"
-                                       class="text-xs font-semibold text-text-muted hover:text-accent transition-colors" title="Apri su TradingView">TV</a>
-                                }
-                                else
-                                {
-                                    <span class="text-text-muted text-xs">—</span>
                                 }
                             </td>
                             <td class="table-cell text-center">

@@ -1,8 +1,9 @@
-@model Instrument
+@model FinancialManagement.ViewModels.InstrumentDetailsViewModel
 @{
-    ViewData["Title"] = Model.Ticker;
-    var position = (FinancialManagement.ViewModels.PositionViewModel)ViewBag.Position;
-    var history = (List<FinancialManagement.Models.PriceSnapshot>)ViewBag.History;
+    ViewData["Title"] = Model.Instrument.Ticker;
+    var inst = Model.Instrument;
+    var position = Model.Position;
+    var history = Model.History;
     string Fmt(decimal v) => v.ToString("N2");
     string FmtPct(decimal v) => v.ToString("+0.00;-0.00") + "%";
     string PnlClass(decimal v) => v >= 0 ? "badge-positive" : "badge-negative";
@@ -12,8 +13,8 @@
     <div class="flex items-center gap-3 mb-8">
         <a href="/Instruments" class="text-text-muted hover:text-accent transition-colors text-sm">← Strumenti</a>
         <span class="text-text-muted">/</span>
-        <h1 class="page-title">@Model.Ticker</h1>
-        <span class="text-sm text-text-muted">@Model.Name</span>
+        <h1 class="page-title">@inst.Ticker</h1>
+        <span class="text-sm text-text-muted">@inst.Name</span>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
@@ -22,11 +23,11 @@
             <h2 class="text-xs text-text-muted uppercase tracking-wider font-semibold mb-3">Posizione</h2>
             <div class="flex justify-between">
                 <span class="text-sm text-text-muted">PMC</span>
-                <span class="font-mono text-sm">@(position.PMC > 0 ? $"{Model.Currency} {Fmt(position.PMC)}" : "—")</span>
+                <span class="font-mono text-sm">@(position.PMC > 0 ? $"{inst.Currency} {Fmt(position.PMC)}" : "—")</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-sm text-text-muted">Prezzo attuale</span>
-                <span class="font-mono text-sm">@(position.CurrentPrice.HasValue ? $"{Model.Currency} {Fmt(position.CurrentPrice.Value)}" : "—")</span>
+                <span class="font-mono text-sm">@(position.CurrentPrice.HasValue ? $"{inst.Currency} {Fmt(position.CurrentPrice.Value)}" : "—")</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-sm text-text-muted">Quantità aperta</span>
@@ -57,29 +58,29 @@
             <h2 class="text-xs text-text-muted uppercase tracking-wider font-semibold mb-3">Info</h2>
             <div class="flex justify-between">
                 <span class="text-sm text-text-muted">Tipo</span>
-                <span class="text-sm">@Model.Type</span>
+                <span class="text-sm">@inst.Type</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-sm text-text-muted">Valuta</span>
-                <span class="font-mono text-sm">@Model.Currency</span>
+                <span class="font-mono text-sm">@inst.Currency</span>
             </div>
-            @if (!string.IsNullOrEmpty(Model.Exchange))
+            @if (!string.IsNullOrEmpty(inst.Exchange))
             {
                 <div class="flex justify-between">
                     <span class="text-sm text-text-muted">Borsa</span>
-                    <span class="font-mono text-sm">@Model.Exchange</span>
+                    <span class="font-mono text-sm">@inst.Exchange</span>
                 </div>
             }
-            @if (!string.IsNullOrEmpty(Model.ISIN))
+            @if (!string.IsNullOrEmpty(inst.ISIN))
             {
                 <div class="flex justify-between">
                     <span class="text-sm text-text-muted">ISIN</span>
-                    <span class="font-mono text-xs">@Model.ISIN</span>
+                    <span class="font-mono text-xs">@inst.ISIN</span>
                 </div>
             }
-            @if (!string.IsNullOrEmpty(Model.Exchange))
+            @if (!string.IsNullOrEmpty(inst.Exchange))
             {
-                <a href="https://www.tradingview.com/symbols/@(Model.Exchange)-@(Model.Ticker)/" target="_blank"
+                <a href="https://www.tradingview.com/symbols/@(inst.Exchange)-@(inst.Ticker)/" target="_blank"
                    class="block text-center text-xs border border-bg-border rounded-lg py-2 text-text-muted hover:border-accent hover:text-accent transition-colors mt-3">
                     Apri su TradingView →
                 </a>
@@ -89,9 +90,9 @@
         @* Azioni *@
         <div class="card flex flex-col gap-3">
             <h2 class="text-xs text-text-muted uppercase tracking-wider font-semibold mb-1">Azioni</h2>
-            <a href="/Instruments/Edit/@Model.Id" class="btn-ghost text-center">Modifica</a>
-            <a href="/Trades/Create?instrumentId=@Model.Id" class="btn-primary text-center">+ Nuovo Trade</a>
-            <form method="post" action="/Instruments/Delete/@Model.Id" class="mt-auto" onsubmit="return confirm('Eliminare @Model.Ticker e tutti i suoi dati?')">
+            <a href="/Instruments/Edit/@inst.Id" class="btn-ghost text-center">Modifica</a>
+            <a href="/Trades/Create?instrumentId=@inst.Id" class="btn-primary text-center">+ Nuovo Trade</a>
+            <form method="post" action="/Instruments/Delete/@inst.Id" class="mt-auto" onsubmit="return confirm('Eliminare @inst.Ticker e tutti i suoi dati?')">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn-danger w-full">Elimina strumento</button>
             </form>
