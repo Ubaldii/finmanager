@@ -1,9 +1,10 @@
+@model FinancialManagement.ViewModels.SettingsViewModel
 @{
     ViewData["Title"] = "Impostazioni";
-    string apiKey = ViewBag.ApiKey ?? "";
-    double dbSizeKb = ViewBag.DbSizeKb;
-    int snapshotCount = ViewBag.SnapshotCount;
-    int oldCount = ViewBag.OldSnapshotCount;
+    string apiKey = Model.ApiKey;
+    double dbSizeKb = Model.DbSizeKb;
+    int snapshotCount = Model.SnapshotCount;
+    int oldCount = Model.OldSnapshotCount;
 }
 
 <div class="max-w-2xl mx-auto px-6 py-8 space-y-6">

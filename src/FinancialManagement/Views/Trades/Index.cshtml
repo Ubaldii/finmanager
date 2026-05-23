@@ -1,7 +1,7 @@
-@model List<Trade>
+@model FinancialManagement.ViewModels.TradesIndexViewModel
 @{
     ViewData["Title"] = "Trade";
-    string filter = ViewBag.Filter ?? "all";
+    string filter = Model.Filter;
     string Fmt(decimal v) => v.ToString("N4");
     string FmtQty(decimal v) => v.ToString("0.########");
 }
@@ -10,7 +10,7 @@
     <div class="flex items-center justify-between mb-6">
         <div>
             <h1 class="page-title">Trade</h1>
-            <p class="page-subtitle mt-1">@Model.Count operazion/i</p>
+            <p class="page-subtitle mt-1">@Model.Trades.Count operazion/i</p>
         </div>
         <a href="/Trades/Create" class="btn-primary">+ Nuovo Trade</a>
     </div>
@@ -31,7 +31,7 @@
         }
     </div>
 
-    @if (!Model.Any())
+    @if (!Model.Trades.Any())
     {
         <div class="card text-center py-16">
             <p class="text-text-muted text-sm mb-4">Nessun trade trovato.</p>
@@ -55,7 +55,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var t in Model)
+                    @foreach (var t in Model.Trades)
                     {
                         decimal invested = t.EntryPrice * t.Quantity;
                         <tr class="hover:bg-bg-hover transition-colors">

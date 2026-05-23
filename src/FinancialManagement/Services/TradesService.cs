@@ -1,0 +1,80 @@
+using FinancialManagement.Data;
+using FinancialManagement.Models;
+using FinancialManagement.ViewModels;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+
+namespace FinancialManagement.Services;
+
+public class TradesService(AppDbContext db)
+{
+    public async Task<TradesIndexViewModel> GetIndexAsync(string filter)
+    {
+        var query = db.Trades.Include(t => t.Instrument).AsQueryable();
+
+        query = filter switch
+        {
+            "open"   => query.Where(t => t.ExitPrice == null),
+            "closed" => query.Where(t => t.ExitPrice != null),
+            _        => query,
+        };
+
+        var trades = await query.OrderByDescending(t => t.EntryDate).ToListAsync();
+
+        return new TradesIndexViewModel
+        {
+            Trades = trades,
+            Filter = filter,
+        };
+    }
+
+    public async Task<TradeFormViewModel> GetFormViewModelAsync(int? tradeId = null, int? preSelectInstrumentId = null)
+    {
+        Trade trade;
+
+        if (tradeId is not null)
+        {
+            trade = await db.Trades.FindAsync(tradeId) ?? new Trade();
+        }
+        else
+        {
+            trade = new Trade
+            {
+                EntryDate = DateTime.Today,
+                Direction = TradeDirection.Buy,
+                InstrumentId = preSelectInstrumentId ?? 0,
+            };
+        }
+
+        var instruments = await db.Instruments.OrderBy(i => i.Ticker).ToListAsync();
+        int selectedId = tradeId is not null ? trade.InstrumentId : (preSelectInstrumentId ?? 0);
+
+        return new TradeFormViewModel
+        {
+            Trade = trade,
+            Instruments = new SelectList(instruments, nameof(Instrument.Id), nameof(Instrument.Ticker), selectedId),
+        };
+    }
+
+    public async Task CreateAsync(Trade model)
+    {
+        model.CreatedAt = DateTime.UtcNow;
+        db.Trades.Add(model);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task UpdateAsync(Trade model)
+    {
+        db.Update(model);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<Trade?> DeleteAsync(int id)
+    {
+        var trade = await db.Trades.FindAsync(id);
+        if (trade is null) return null;
+        db.Trades.Remove(trade);
+        await db.SaveChangesAsync();
+        return trade;
+    }
+}

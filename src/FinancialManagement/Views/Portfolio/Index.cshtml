@@ -1,13 +1,13 @@
-@model List<FinancialManagement.ViewModels.PositionViewModel>
+@model FinancialManagement.ViewModels.PortfolioIndexViewModel
 @{
     ViewData["Title"] = "Portfolio";
     string Fmt(decimal v) => v.ToString("N2");
     string FmtPct(decimal v) => v.ToString("+0.00;-0.00") + "%";
     string PnlClass(decimal v) => v >= 0 ? "badge-positive" : "badge-negative";
-    DateTime? lastUpdate = ViewBag.LastPriceUpdate;
-    decimal totalInvested = Model.Sum(p => p.CurrentInvested);
-    decimal totalValue = Model.Sum(p => p.CurrentValue);
-    decimal totalPnl = Model.Sum(p => p.UnrealizedPnl);
+    DateTime? lastUpdate = Model.LastPriceUpdate;
+    decimal totalInvested = Model.Positions.Sum(p => p.CurrentInvested);
+    decimal totalValue = Model.Positions.Sum(p => p.CurrentValue);
+    decimal totalPnl = Model.Positions.Sum(p => p.UnrealizedPnl);
     decimal totalPnlPct = totalInvested > 0 ? totalPnl / totalInvested * 100 : 0;
 }
 
@@ -32,7 +32,7 @@
     </div>
 
     @* Summary row *@
-    @if (Model.Any() && totalValue > 0)
+    @if (Model.Positions.Any() && totalValue > 0)
     {
         <div class="grid grid-cols-3 gap-4 mb-8">
             <div class="card">
@@ -51,7 +51,7 @@
         </div>
     }
 
-    @if (!Model.Any())
+    @if (!Model.Positions.Any())
     {
         <div class="card text-center py-16">
             <p class="text-text-muted text-sm mb-4">Nessuna posizione. <a href="/Instruments" class="text-accent hover:underline">Aggiungi strumenti</a> e registra trade.</p>
@@ -75,10 +75,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var pos in Model)
+                    @foreach (var pos in Model.Positions)
                     {
                         var inst = pos.Instrument;
-                        // PMC vs Prezzo: negativo = prezzo sotto PMC (acquisto a sconto, verde)
                         decimal pmcVsCurrent = pos.PmcVsCurrentPct;
                         string pmcVsClass = pmcVsCurrent <= 0 ? "text-positive" : "text-negative";
                         <tr class="hover:bg-bg-hover transition-colors">
