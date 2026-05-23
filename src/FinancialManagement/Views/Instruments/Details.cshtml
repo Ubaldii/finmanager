@@ -139,13 +139,13 @@
         ctx.clearRect(0, 0, w, h);
 
         // Grid lines
-        ctx.strokeStyle = '#2a2a2a';
+        ctx.strokeStyle = '#e2e8f0';
         ctx.lineWidth = 1;
         for (let i = 0; i <= 4; i++) {
             const y = pad.t + (ch / 4) * i;
             ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + cw, y); ctx.stroke();
             const val = max - (max - min) * (i / 4);
-            ctx.fillStyle = '#606060';
+            ctx.fillStyle = '#94a3b8';
             ctx.font = '10px JetBrains Mono, monospace';
             ctx.textAlign = 'right';
             ctx.fillText(val.toFixed(2), pad.l - 6, y + 3);
@@ -158,8 +158,8 @@
         }));
 
         const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch);
-        grad.addColorStop(0, 'rgba(229,229,229,0.15)');
-        grad.addColorStop(1, 'rgba(229,229,229,0)');
+        grad.addColorStop(0, 'rgba(124,58,237,0.15)');
+        grad.addColorStop(1, 'rgba(124,58,237,0)');
 
         ctx.beginPath();
         pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
@@ -171,13 +171,13 @@
 
         ctx.beginPath();
         pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-        ctx.strokeStyle = '#e5e5e5';
+        ctx.strokeStyle = '#7c3aed';
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
         // X labels
         const step = Math.max(1, Math.floor(data.length / 6));
-        ctx.fillStyle = '#606060';
+        ctx.fillStyle = '#94a3b8';
         ctx.font = '10px Inter, sans-serif';
         ctx.textAlign = 'center';
         labels.forEach((l, i) => {

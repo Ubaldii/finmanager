@@ -4,15 +4,15 @@
    ============================================================ */
 
 .rm-root {
-  --rm-slice-fill:         #141414;
-  --rm-slice-stroke:       #2c2c2c;
-  --rm-slice-hover-fill:   #1e1a2e;
+  --rm-slice-fill:         #dccdea;
+  --rm-slice-stroke:       #b8a4d4;
+  --rm-slice-hover-fill:   #c9b8db;
   --rm-slice-hover-stroke: #7c3aed;
-  --rm-active-fill:        rgba(124,58,237,.18);
-  --rm-active-stroke:      #a855f7;
-  --rm-ring-stroke:        #2a2a2a;
-  --rm-label-color:        #a0a0a0;
-  --rm-label-active:       #e9d5ff;
+  --rm-active-fill:        rgba(201,184,219,.55);
+  --rm-active-stroke:      #7c3aed;
+  --rm-ring-stroke:        #b8a4d4;
+  --rm-label-color:        #1e1b4b;
+  --rm-label-active:       #0f172a;
   --rm-fab-bg:             #0f0f0f;
   --rm-fab-glow-1:         rgba(124,58,237,.30);
   --rm-fab-glow-2:         rgba(168,85,247,.18);
@@ -40,15 +40,21 @@
   --rm-fab-font:           11px;
 
   position: fixed;
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
+  right: 40px;
+  bottom: 40px;
   width: var(--rm-size);
   height: var(--rm-size);
   pointer-events: none;
   z-index: 9999;
   font-family: 'Inter', sans-serif;
   color: var(--rm-text);
+  /* Closed: shift entire root so FAB lands in the bottom-right corner */
+  transform: translate(170px, 170px);
+  transition: transform .35s cubic-bezier(.2,.8,.2,1.1);
+}
+
+.rm-root.is-open {
+  transform: translate(0, 0);
 }
 
 /* ---- SVG Wheel ---- */
@@ -227,7 +233,7 @@
 .rm-backdrop {
   position:   fixed;
   inset:      0;
-  background: rgba(0,0,0,.55);
+  background: rgba(203, 181, 239, 0.55);
   backdrop-filter: blur(2px);
   opacity:    0;
   pointer-events: none;

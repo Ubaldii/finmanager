@@ -25,6 +25,9 @@ public class Instrument
     [MaxLength(20)]
     public string? ISIN { get; set; }
 
+    [MaxLength(500)]
+    public string? TradingViewUrl { get; set; }
+
     public string? Notes { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -12,21 +12,21 @@ module.exports = {
       },
       colors: {
         bg: {
-          base:    '#0a0a0a',
-          surface: '#111111',
-          card:    '#1a1a1a',
-          border:  '#2a2a2a',
-          hover:   '#1e1a2e',   // viola-tinted hover
+          base:    '#f8fafc',
+          surface: '#f1f5f9',
+          card:    '#ffffff',
+          border:  '#e2e8f0',
+          hover:   '#ede9fe',   // viola-tinted hover (light)
         },
         text: {
-          primary:   '#f0f0f0',
-          secondary: '#a0a0a0',
-          muted:     '#606060',
+          primary:   '#0f172a',
+          secondary: '#475569',
+          muted:     '#94a3b8',
         },
         accent:        '#7c3aed',   // viola primario
         'accent-light':'#a855f7',   // viola chiaro (hover)
-        positive:      '#22c55e',
-        negative:      '#ef4444',
+        positive:      '#16a34a',
+        negative:      '#dc2626',
       },
     },
   },

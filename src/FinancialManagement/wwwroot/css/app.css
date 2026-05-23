@@ -12,17 +12,17 @@
   }
   * {
     scrollbar-width: thin;
-    scrollbar-color: #2a2a2a #0a0a0a;
+    scrollbar-color: #cbd5e1 #f1f5f9;
   }
   ::selection {
-    background: rgba(124,58,237,.35);
-    color: #f0f0f0;
+    background: rgba(124,58,237,.18);
+    color: #0f172a;
   }
 }
 
 @layer components {
   .card {
-    @apply bg-bg-card border border-bg-border rounded-xl p-5;
+    @apply bg-bg-card border border-bg-border rounded-xl p-5 shadow-sm;
   }
 
   /* Bottone primario: viola pieno */

@@ -150,7 +150,7 @@
     }
 
     /* --- events --- */
-    // FAB: hover only scales (CSS), click toggles
+    // FAB: hover only scales (CSS), click toggles menu or navigates home when already open and re-clicked
     fabEl.addEventListener('click', e => {
       e.stopPropagation();
       isOpen ? close() : open();
@@ -163,7 +163,6 @@
       if (!slice) return;
       const idx = +slice.dataset.rmIdx;
       updateActive(idx);
-      fabLabelEl.textContent = sections[idx]?.label?.toUpperCase() ?? '';
       setTimeout(() => {
         close();
         onNavigate(sections[idx]);

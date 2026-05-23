@@ -1,9 +1,6 @@
 @model List<FinancialManagement.ViewModels.PositionViewModel>
 @{
     ViewData["Title"] = "Strumenti";
-    string Fmt(decimal v) => v.ToString("N2");
-    string FmtPct(decimal v) => v.ToString("+0.00;-0.00") + "%";
-    string PnlClass(decimal v) => v >= 0 ? "badge-positive" : "badge-negative";
 }
 
 <div class="max-w-7xl mx-auto px-6 py-8">
@@ -33,13 +30,11 @@
             <table class="w-full">
                 <thead>
                     <tr class="border-b border-bg-border">
-                        <th class="table-header text-left">Ticker</th>
+                        <th class="table-header text-left">ISIN</th>
                         <th class="table-header text-left">Nome</th>
+                        <th class="table-header text-left">Ticker</th>
                         <th class="table-header text-center">Tipo</th>
-                        <th class="table-header text-right">PMC</th>
-                        <th class="table-header text-right">Prezzo</th>
-                        <th class="table-header text-right">Qtà</th>
-                        <th class="table-header text-right">P&L %</th>
+                        <th class="table-header text-center">Chart</th>
                         <th class="table-header text-center">Azioni</th>
                     </tr>
                 </thead>
@@ -48,43 +43,41 @@
                     {
                         var inst = pos.Instrument;
                         <tr class="hover:bg-bg-hover transition-colors">
+                            <td class="table-cell font-mono text-sm text-text-muted">
+                                @(string.IsNullOrEmpty(inst.ISIN) ? "—" : inst.ISIN)
+                            </td>
+                            <td class="table-cell text-text-secondary text-sm max-w-[220px] truncate">@inst.Name</td>
                             <td class="table-cell">
                                 <a href="/Instruments/Details/@inst.Id" class="font-mono font-semibold text-text-primary hover:text-accent transition-colors">
                                     @inst.Ticker
                                 </a>
                             </td>
-                            <td class="table-cell text-text-secondary text-sm max-w-[200px] truncate">@inst.Name</td>
                             <td class="table-cell text-center">
-                                <span class="text-xs px-2 py-0.5 rounded border @(inst.Type == InstrumentType.ETF ? "border-blue-500/30 text-blue-400" : "border-purple-500/30 text-purple-400")">
+                                <span class="text-xs px-2 py-0.5 rounded border @(inst.Type == InstrumentType.ETF ? "border-blue-400 text-blue-600" : "border-purple-400 text-purple-600")">
                                     @inst.Type
                                 </span>
                             </td>
-                            <td class="table-cell text-right font-mono text-sm">
-                                @(pos.PMC > 0 ? $"{inst.Currency} {Fmt(pos.PMC)}" : "—")
-                            </td>
-                            <td class="table-cell text-right font-mono text-sm">
-                                @(pos.CurrentPrice.HasValue ? $"{inst.Currency} {Fmt(pos.CurrentPrice.Value)}" : "—")
-                            </td>
-                            <td class="table-cell text-right font-mono text-sm">
-                                @(pos.OpenQuantity > 0 ? pos.OpenQuantity.ToString("0.########") : "—")
-                            </td>
-                            <td class="table-cell text-right">
-                                @if (pos.CurrentPrice.HasValue && pos.OpenQuantity > 0)
+                            <td class="table-cell text-center">
+                                @{
+                                    string baseUrl = ViewBag.TradingViewBaseUrl ?? "https://www.tradingview.com/";
+                                }
+                                @if (!string.IsNullOrEmpty(inst.TradingViewUrl))
                                 {
-                                    <span class="@PnlClass(pos.UnrealizedPnlPct)">@FmtPct(pos.UnrealizedPnlPct)</span>
+                                    <a href="@(baseUrl + inst.TradingViewUrl)" target="_blank"
+                                       class="text-xs font-semibold text-text-muted hover:text-accent transition-colors" title="Apri su TradingView">TV</a>
+                                }
+                                else if (!string.IsNullOrEmpty(inst.TradingViewUrl))
+                                {
+                                    <a href="@(baseUrl + "chart/" + inst.TradingViewUrl)" target="_blank"
+                                       class="text-xs font-semibold text-text-muted hover:text-accent transition-colors" title="Apri su TradingView">TV</a>
                                 }
                                 else
                                 {
-                                    <span class="badge-neutral">—</span>
+                                    <span class="text-text-muted text-xs">—</span>
                                 }
                             </td>
                             <td class="table-cell text-center">
-                                <div class="flex items-center justify-center gap-2">
-                                    @if (!string.IsNullOrEmpty(inst.Exchange))
-                                    {
-                                        <a href="https://www.tradingview.com/symbols/@(inst.Exchange)-@(inst.Ticker)/" target="_blank"
-                                           class="text-xs text-text-muted hover:text-accent transition-colors" title="TradingView">TV</a>
-                                    }
+                                <div class="flex items-center justify-center gap-3">
                                     <a href="/Instruments/Edit/@inst.Id" class="text-xs text-text-muted hover:text-accent transition-colors">Edit</a>
                                     <form method="post" action="/Instruments/Delete/@inst.Id" onsubmit="return confirm('Eliminare @inst.Ticker?')">
                                         @Html.AntiForgeryToken()

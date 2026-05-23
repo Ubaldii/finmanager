@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinancialManagement.Controllers;
 
-public class InstrumentsController(AppDbContext db, PriceService priceService) : Controller
+public class InstrumentsController(AppDbContext db, PriceService priceService, IConfiguration config) : Controller
 {
     public async Task<IActionResult> Index()
     {
@@ -22,6 +22,7 @@ public class InstrumentsController(AppDbContext db, PriceService priceService) :
             .ToList();
 
         ViewBag.Prices = prices;
+        ViewBag.TradingViewBaseUrl = config["TradingView:BaseUrl"] ?? "https://www.tradingview.com/";
         return View(positions);
     }
 
