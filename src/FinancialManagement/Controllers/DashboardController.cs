@@ -14,7 +14,7 @@ public class DashboardController(DashboardService dashboardService) : Controller
     [HttpPost]
     public async Task<IActionResult> UpdatePrices()
     {
-        var (updated, failed, message) = await dashboardService.UpdatePricesAsync();
-        return Json(new { success = failed == 0, message, updated, failed });
+        var (updated, failed, message, errors) = await dashboardService.UpdatePricesAsync();
+        return Json(new { success = failed == 0, message, updated, failed, errors });
     }
 }

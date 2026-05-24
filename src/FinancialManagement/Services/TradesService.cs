@@ -52,7 +52,7 @@ public class TradesService(AppDbContext db)
         return new TradeFormViewModel
         {
             Trade = trade,
-            Instruments = new SelectList(instruments, nameof(Instrument.Id), nameof(Instrument.Ticker), selectedId),
+            Instruments = new SelectList(instruments, nameof(Instrument.Id), nameof(Instrument.Name), selectedId),
         };
     }
 

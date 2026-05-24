@@ -7,7 +7,7 @@ namespace FinancialManagement.Services;
 
 public class PortfolioService(AppDbContext db, PriceService priceService)
 {
-    public Task<(int updated, int failed, string message)> UpdatePricesAsync() =>
+    public Task<(int updated, int failed, string message, IReadOnlyList<string> errors)> UpdatePricesAsync() =>
         priceService.UpdateAllPricesAsync();
 
     public async Task<PortfolioIndexViewModel> GetIndexAsync()

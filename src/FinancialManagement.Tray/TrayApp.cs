@@ -7,6 +7,8 @@ public class TrayApp : ApplicationContext
     private readonly NotifyIcon _trayIcon;
     private readonly ToolStripMenuItem _openMenuItem;
     private readonly ToolStripMenuItem _stopMenuItem;
+    private readonly ToolStripMenuItem _refreshPricesMenuItem;
+    private readonly HttpClient _httpClient = new();
     private Process? _serverProcess;
     private bool _disposed;
     private readonly SynchronizationContext _syncCtx = SynchronizationContext.Current!;
@@ -16,10 +18,12 @@ public class TrayApp : ApplicationContext
     {
         _openMenuItem = new ToolStripMenuItem("Apri FinManager", null, OnOpen);
         _stopMenuItem = new ToolStripMenuItem("Ferma server", null, OnStop) { Enabled = false };
+        _refreshPricesMenuItem = new ToolStripMenuItem("Aggiorna prezzi ora", null, OnRefreshPrices) { Enabled = false };
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(_openMenuItem);
         menu.Items.Add(_stopMenuItem);
+        menu.Items.Add(_refreshPricesMenuItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Esci", null, OnExit);
 
@@ -96,6 +100,7 @@ public class TrayApp : ApplicationContext
             if (_disposed) return;
             _trayIcon.Text = $"FinManager — {detail}";
             _stopMenuItem.Enabled = running;
+            _refreshPricesMenuItem.Enabled = running;
         }, null);
     }
 
@@ -127,6 +132,30 @@ public class TrayApp : ApplicationContext
         SetStatus(false, "Fermato");
     }
 
+    private async void OnRefreshPrices(object? sender, EventArgs e)
+    {
+        _refreshPricesMenuItem.Enabled = false;
+        _refreshPricesMenuItem.Text = "Aggiornamento...";
+        try
+        {
+            var res = await _httpClient.PostAsync($"{AppUrl}/api/prices/refresh", null);
+            var msg = res.IsSuccessStatusCode ? "Prezzi aggiornati." : "Aggiornamento fallito.";
+            _trayIcon.ShowBalloonTip(3000, "FinManager", msg, res.IsSuccessStatusCode ? ToolTipIcon.Info : ToolTipIcon.Error);
+        }
+        catch
+        {
+            _trayIcon.ShowBalloonTip(3000, "FinManager", "Impossibile raggiungere il server.", ToolTipIcon.Error);
+        }
+        finally
+        {
+            _syncCtx.Post(_ =>
+            {
+                _refreshPricesMenuItem.Enabled = _stopMenuItem.Enabled;
+                _refreshPricesMenuItem.Text = "Aggiorna prezzi ora";
+            }, null);
+        }
+    }
+
     private void OnExit(object? sender, EventArgs e)
     {
         StopServer();
@@ -152,6 +181,7 @@ public class TrayApp : ApplicationContext
             _disposed = true;
             StopServer();
             _trayIcon.Dispose();
+            _httpClient.Dispose();
         }
         base.Dispose(disposing);
     }

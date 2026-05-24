@@ -19,6 +19,7 @@
             {
                 <span class="text-xs text-text-muted">Prezzi: @Model.LastPriceUpdate.Value.ToLocalTime().ToString("HH:mm")</span>
             }
+            <span id="quota-display" class="text-xs text-text-muted hidden"></span>
             <button id="btn-update-prices" onclick="updatePrices()" class="btn-primary flex items-center gap-2">
                 <svg id="price-spinner" class="w-4 h-4 hidden animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -132,6 +133,18 @@
 
 @section Scripts {
 <script>
+async function loadQuota() {
+    try {
+        const res = await fetch('/api/prices/quota');
+        const data = await res.json();
+        const el = document.getElementById('quota-display');
+        if (data.configured) {
+            el.textContent = `Oggi: ${data.used}/${data.limit} chiamate`;
+            el.classList.remove('hidden');
+        }
+    } catch { /* ignore */ }
+}
+
 async function updatePrices() {
     const btn = document.getElementById('btn-update-prices');
     const spinner = document.getElementById('price-spinner');
@@ -140,8 +153,12 @@ async function updatePrices() {
     try {
         const res = await fetch('/Dashboard/UpdatePrices', { method: 'POST', headers: { 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '' } });
         const data = await res.json();
-        showToast(data.message, data.success ? 'success' : 'error');
-        if (data.success) setTimeout(() => location.reload(), 1500);
+        const errDetails = data.errors?.length ? '\n' + data.errors.join('\n') : '';
+        showToast(data.message + errDetails, data.success ? 'success' : 'error');
+        if (data.success) {
+            await loadQuota();
+            setTimeout(() => location.reload(), 1500);
+        }
     } catch {
         showToast('Errore durante l\'aggiornamento prezzi.', 'error');
     } finally {
@@ -149,5 +166,7 @@ async function updatePrices() {
         spinner.classList.add('hidden');
     }
 }
+
+loadQuota();
 </script>
 }

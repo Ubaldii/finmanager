@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace FinancialManagement.Models;
 
@@ -10,6 +11,7 @@ public class Trade
     public int Id { get; set; }
 
     public int InstrumentId { get; set; }
+    [ValidateNever]
     public Instrument Instrument { get; set; } = null!;
 
     public TradeDirection Direction { get; set; }
@@ -28,10 +30,10 @@ public class Trade
     public DateTime? ExitDate { get; set; }
 
     [Column(TypeName = "decimal(18,8)")]
-    public decimal? StopLoss { get; set; }
+    public decimal? ExitQuantity { get; set; }
 
     [Column(TypeName = "decimal(18,8)")]
-    public decimal? TakeProfit { get; set; }
+    public decimal? ExitCapital { get; set; }
 
     public string? Notes { get; set; }
 

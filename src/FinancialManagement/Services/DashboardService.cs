@@ -43,7 +43,7 @@ public class DashboardService(AppDbContext db, PriceService priceService)
         };
     }
 
-    public async Task<(int updated, int failed, string message)> UpdatePricesAsync()
+    public async Task<(int updated, int failed, string message, IReadOnlyList<string> errors)> UpdatePricesAsync()
     {
         return await priceService.UpdateAllPricesAsync();
     }

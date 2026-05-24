@@ -29,7 +29,7 @@ namespace FinancialManagement.Migrations
 
                     b.HasKey("Key");
 
-                    b.ToTable("AppSettings");
+                    b.ToTable("AppSettings", (string)null);
                 });
 
             modelBuilder.Entity("FinancialManagement.Models.Instrument", b =>
@@ -79,7 +79,7 @@ namespace FinancialManagement.Migrations
                     b.HasIndex("Ticker")
                         .IsUnique();
 
-                    b.ToTable("Instruments");
+                    b.ToTable("Instruments", (string)null);
                 });
 
             modelBuilder.Entity("FinancialManagement.Models.PriceSnapshot", b =>
@@ -107,7 +107,7 @@ namespace FinancialManagement.Migrations
 
                     b.HasIndex("InstrumentId", "FetchedAt");
 
-                    b.ToTable("PriceSnapshots");
+                    b.ToTable("PriceSnapshots", (string)null);
                 });
 
             modelBuilder.Entity("FinancialManagement.Models.Trade", b =>
@@ -128,10 +128,16 @@ namespace FinancialManagement.Migrations
                     b.Property<decimal>("EntryPrice")
                         .HasColumnType("decimal(18,8)");
 
+                    b.Property<decimal?>("ExitCapital")
+                        .HasColumnType("decimal(18,8)");
+
                     b.Property<DateTime?>("ExitDate")
                         .HasColumnType("TEXT");
 
                     b.Property<decimal?>("ExitPrice")
+                        .HasColumnType("decimal(18,8)");
+
+                    b.Property<decimal?>("ExitQuantity")
                         .HasColumnType("decimal(18,8)");
 
                     b.Property<int>("InstrumentId")
@@ -143,17 +149,11 @@ namespace FinancialManagement.Migrations
                     b.Property<decimal>("Quantity")
                         .HasColumnType("decimal(18,8)");
 
-                    b.Property<decimal?>("StopLoss")
-                        .HasColumnType("decimal(18,8)");
-
-                    b.Property<decimal?>("TakeProfit")
-                        .HasColumnType("decimal(18,8)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("InstrumentId");
 
-                    b.ToTable("Trades");
+                    b.ToTable("Trades", (string)null);
                 });
 
             modelBuilder.Entity("FinancialManagement.Models.PriceSnapshot", b =>

@@ -38,8 +38,8 @@ public class InstrumentsController(InstrumentsService instrumentsService) : Cont
     {
         if (id != model.Id) return BadRequest();
         if (!ModelState.IsValid) return View(model);
-        await instrumentsService.UpdateAsync(model);
-        TempData["Success"] = $"Strumento {model.Ticker} aggiornato.";
+        if (!await instrumentsService.UpdateAsync(model)) return NotFound();
+        TempData["Success"] = $"Strumento {model.Ticker.Trim().ToUpperInvariant()} aggiornato.";
         return RedirectToAction(nameof(Index));
     }
 

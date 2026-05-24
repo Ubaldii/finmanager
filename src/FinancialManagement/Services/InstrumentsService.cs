@@ -61,10 +61,22 @@ public class InstrumentsService(AppDbContext db, PriceService priceService, ICon
         await db.SaveChangesAsync();
     }
 
-    public async Task UpdateAsync(Instrument model)
+    public async Task<bool> UpdateAsync(Instrument model)
     {
-        db.Update(model);
+        var existing = await db.Instruments.FindAsync(model.Id);
+        if (existing is null) return false;
+
+        existing.Ticker = model.Ticker.Trim().ToUpperInvariant();
+        existing.Name = model.Name;
+        existing.Type = model.Type;
+        existing.Currency = model.Currency;
+        existing.Exchange = model.Exchange;
+        existing.ISIN = model.ISIN;
+        existing.TradingViewUrl = model.TradingViewUrl;
+        existing.Notes = model.Notes;
+
         await db.SaveChangesAsync();
+        return true;
     }
 
     public async Task<Instrument?> DeleteAsync(int id)
