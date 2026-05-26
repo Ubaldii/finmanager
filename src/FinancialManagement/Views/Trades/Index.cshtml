@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Trade";
     string filter = Model.Filter;
+    string ticker = Model.Ticker;
     string Fmt(decimal v) => v.ToString("N4");
     string FmtQty(decimal v) => v.ToString("0.########");
 }
@@ -20,14 +21,34 @@
         <div class="mb-4 px-4 py-3 rounded-lg bg-positive/10 border border-positive/30 text-positive text-sm">@msg</div>
     }
 
-    @* Filter tabs *@
-    <div class="flex gap-1 mb-6 bg-bg-surface border border-bg-border rounded-lg p-1 w-fit">
-        @foreach (var (label, val) in new[] { ("Tutti", "all"), ("Aperti", "open"), ("Chiusi", "closed") })
+    @* Filter bar *@
+    <div class="flex items-center gap-3 mb-6">
+        <div class="flex gap-1 bg-bg-surface border border-bg-border rounded-lg p-1">
+            @foreach (var (label, val) in new[] { ("Tutti", "all"), ("Aperti", "open"), ("Chiusi", "closed") })
+            {
+                <a href="/Trades?filter=@val&ticker=@Uri.EscapeDataString(ticker)"
+                   class="px-4 py-1.5 rounded-md text-sm transition-colors @(filter == val ? "bg-accent text-white font-semibold" : "text-text-muted hover:text-text-primary")">
+                    @label
+                </a>
+            }
+        </div>
+        @if (Model.AvailableTickers.Any())
         {
-            <a href="/Trades?filter=@val"
-               class="px-4 py-1.5 rounded-md text-sm transition-colors @(filter == val ? "bg-accent text-white font-semibold" : "text-text-muted hover:text-text-primary")">
-                @label
-            </a>
+            <select class="select text-sm py-1.5 w-48"
+                    onchange="location.href='/Trades?filter=@filter&ticker='+encodeURIComponent(this.value)">
+                <option value="">Tutti i ticker</option>
+                @foreach (var t in Model.AvailableTickers)
+                {
+                    if (ticker == t)
+                    {
+                        <option value="@t" selected>@t</option>
+                    }
+                    else
+                    {
+                        <option value="@t">@t</option>
+                    }
+                }
+            </select>
         }
     </div>
 
@@ -46,10 +67,10 @@
                     <tr class="border-b border-bg-border">
                         <th class="table-header text-left">Data</th>
                         <th class="table-header text-left">Ticker</th>
+                        <th class="table-header text-left">Nome</th>
                         <th class="table-header text-center">Tipo</th>
                         <th class="table-header text-right">Qtà</th>
                         <th class="table-header text-right">Prezzo entrata</th>
-                        <th class="table-header text-right">Prezzo uscita</th>
                         <th class="table-header text-right">Investito</th>
                         <th class="table-header text-center">Azioni</th>
                     </tr>
@@ -65,6 +86,7 @@
                                     @t.Instrument.Ticker
                                 </a>
                             </td>
+                            <td class="table-cell text-sm text-text-muted">@t.Instrument.Name</td>
                             <td class="table-cell text-center">
                                 <span class="text-xs px-2 py-0.5 rounded font-bold @(t.Direction == TradeDirection.Buy ? "bg-positive/15 text-positive" : "bg-negative/15 text-negative")">
                                     @(t.Direction == TradeDirection.Buy ? "BUY" : "SELL")
@@ -72,16 +94,6 @@
                             </td>
                             <td class="table-cell text-right font-mono text-sm">@FmtQty(t.Quantity)</td>
                             <td class="table-cell text-right font-mono text-sm">@Fmt(t.EntryPrice)</td>
-                            <td class="table-cell text-right font-mono text-sm">
-                                @if (t.ExitPrice.HasValue)
-                                {
-                                    @Fmt(t.ExitPrice.Value)
-                                }
-                                else
-                                {
-                                    <span class="text-text-muted">Aperto</span>
-                                }
-                            </td>
                             <td class="table-cell text-right font-mono text-sm">€@invested.ToString("N2")</td>
                             <td class="table-cell text-center">
                                 <div class="flex items-center justify-center gap-2">

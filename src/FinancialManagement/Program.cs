@@ -10,7 +10,6 @@ var dbPath = Path.Combine(builder.Environment.ContentRootPath, "financial.db");
 builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseSqlite($"Data Source={dbPath}"));
 
-builder.Services.AddHttpClient("TwelveData");
 builder.Services.AddScoped<PriceService>();
 builder.Services.AddScoped<InstrumentsService>();
 builder.Services.AddScoped<DashboardService>();

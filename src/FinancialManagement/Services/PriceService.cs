@@ -5,110 +5,75 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinancialManagement.Services;
 
-public class PriceService(AppDbContext db, IHttpClientFactory httpClientFactory, ILogger<PriceService> logger)
+public class PriceService(AppDbContext db)
 {
-    private const string BaseUrl = "https://api.twelvedata.com";
+    private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
     public async Task<(int updated, int failed, string message, IReadOnlyList<string> errors)> UpdateAllPricesAsync()
     {
-        var apiKey = await db.AppSettings
-            .Where(s => s.Key == "TwelveDataApiKey")
-            .Select(s => s.Value)
-            .FirstOrDefaultAsync();
-
-        if (string.IsNullOrWhiteSpace(apiKey))
-            return (0, 0, "API key non configurata. Vai in Impostazioni.", []);
-
         var instruments = await db.Instruments.ToListAsync();
         if (instruments.Count == 0)
             return (0, 0, "Nessuno strumento da aggiornare.", []);
 
-        // Batch request: tutti i ticker in una sola chiamata API (1 credito per simbolo)
-        var tickerList = string.Join(",", instruments.Select(i => i.Ticker));
-        var url = $"{BaseUrl}/quote?symbol={tickerList}&apikey={apiKey}";
+        using var client = new HttpClient();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
 
-        var client = httpClientFactory.CreateClient("TwelveData");
         int updated = 0, failed = 0;
         var errors = new List<string>();
 
-        string json;
-        try
-        {
-            var response = await client.GetAsync(url);
-            json = await response.Content.ReadAsStringAsync();
-            if (!response.IsSuccessStatusCode)
-                return (0, instruments.Count, $"Errore HTTP {(int)response.StatusCode}",
-                    instruments.Select(i => $"{i.Ticker}: HTTP {(int)response.StatusCode}").ToList());
-        }
-        catch (Exception ex)
-        {
-            return (0, instruments.Count, $"Errore di rete: {ex.Message}",
-                instruments.Select(i => $"{i.Ticker}: {ex.Message}").ToList());
-        }
-
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-
-        // Errore globale (es. rate limit)
-        if (root.TryGetProperty("status", out var globalStatus) && globalStatus.GetString() == "error")
-        {
-            var errMsg = root.TryGetProperty("message", out var gMsg) ? gMsg.GetString() ?? "errore sconosciuto" : "errore sconosciuto";
-            logger.LogWarning("TwelveData batch error: {Msg}", errMsg);
-            return (0, instruments.Count, $"Errore API: {errMsg}",
-                instruments.Select(i => $"{i.Ticker}: {errMsg}").ToList());
-        }
-
         foreach (var instrument in instruments)
         {
-            // Risposta singola: root è direttamente il quote. Multipla: root[ticker] è il quote.
-            var quoteEl = instruments.Count == 1
-                ? root
-                : root.TryGetProperty(instrument.Ticker, out var el) ? el : default;
+            var yahooTicker = ToYahooTicker(instrument.Ticker);
+            var url = $"https://query2.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooTicker)}?interval=1d&range=1d";
 
-            if (quoteEl.ValueKind == JsonValueKind.Undefined)
+            try
             {
-                errors.Add($"{instrument.Ticker}: simbolo non trovato nella risposta");
-                failed++;
-                continue;
-            }
-
-            if (quoteEl.TryGetProperty("status", out var qStatus) && qStatus.GetString() == "error")
-            {
-                var errMsg = quoteEl.TryGetProperty("message", out var qMsg) ? qMsg.GetString() ?? "errore sconosciuto" : "errore sconosciuto";
-                logger.LogWarning("TwelveData error for {Ticker}: {Msg}", instrument.Ticker, errMsg);
-                errors.Add($"{instrument.Ticker}: {errMsg}");
-                failed++;
-                continue;
-            }
-
-            decimal price = 0, change = 0, changePct = 0;
-
-            if (quoteEl.TryGetProperty("close", out var closeEl) && decimal.TryParse(closeEl.GetString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var closePrice))
-                price = closePrice;
-            else if (quoteEl.TryGetProperty("price", out var priceEl) && decimal.TryParse(priceEl.GetString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var directPrice))
-                price = directPrice;
-
-            if (quoteEl.TryGetProperty("change", out var changeEl))
-                decimal.TryParse(changeEl.GetString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out change);
-
-            if (quoteEl.TryGetProperty("percent_change", out var pctEl))
-                decimal.TryParse(pctEl.GetString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out changePct);
-
-            if (price > 0)
-            {
-                db.PriceSnapshots.Add(new PriceSnapshot
+                var response = await client.GetAsync(url);
+                if (!response.IsSuccessStatusCode)
                 {
-                    InstrumentId = instrument.Id,
-                    Price = price,
-                    Change = change,
-                    ChangePercent = changePct,
-                    FetchedAt = DateTime.UtcNow
-                });
-                updated++;
+                    errors.Add($"{instrument.Ticker}: HTTP {(int)response.StatusCode}");
+                    failed++;
+                    continue;
+                }
+
+                var json = await response.Content.ReadAsStringAsync();
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+
+                decimal price = 0, change = 0, changePct = 0;
+
+                if (root.TryGetProperty("chart", out var chart) &&
+                    chart.TryGetProperty("result", out var results) &&
+                    results.ValueKind == JsonValueKind.Array &&
+                    results.GetArrayLength() > 0 &&
+                    results[0].TryGetProperty("meta", out var meta))
+                {
+                    if (meta.TryGetProperty("regularMarketPrice", out var p)) price = p.GetDecimal();
+                    if (meta.TryGetProperty("regularMarketChange", out var c)) change = c.GetDecimal();
+                    if (meta.TryGetProperty("regularMarketChangePercent", out var pc)) changePct = pc.GetDecimal();
+                }
+
+                if (price > 0)
+                {
+                    db.PriceSnapshots.Add(new PriceSnapshot
+                    {
+                        InstrumentId = instrument.Id,
+                        Price = price,
+                        Change = change,
+                        ChangePercent = changePct,
+                        FetchedAt = DateTime.UtcNow
+                    });
+                    updated++;
+                }
+                else
+                {
+                    errors.Add($"{instrument.Ticker}: prezzo non disponibile nella risposta");
+                    failed++;
+                }
             }
-            else
+            catch (Exception ex)
             {
-                errors.Add($"{instrument.Ticker}: prezzo non disponibile nella risposta");
+                errors.Add($"{instrument.Ticker}: {ex.Message}");
                 failed++;
             }
         }
@@ -117,37 +82,8 @@ public class PriceService(AppDbContext db, IHttpClientFactory httpClientFactory,
         return (updated, failed, $"Aggiornati {updated} strumenti" + (failed > 0 ? $", {failed} falliti." : "."), errors);
     }
 
-    public async Task<(int Used, int Limit, bool Configured)> GetQuotaAsync()
-    {
-        var apiKey = await db.AppSettings
-            .Where(s => s.Key == "TwelveDataApiKey")
-            .Select(s => s.Value)
-            .FirstOrDefaultAsync();
-
-        if (string.IsNullOrWhiteSpace(apiKey))
-            return (0, 0, false);
-
-        var client = httpClientFactory.CreateClient("TwelveData");
-        try
-        {
-            var response = await client.GetAsync($"{BaseUrl}/api_usage?apikey={apiKey}");
-            if (!response.IsSuccessStatusCode) return (0, 800, true);
-
-            var json = await response.Content.ReadAsStringAsync();
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            int used = 0, limit = 800;
-            if (root.TryGetProperty("current_usage", out var usedEl)) used = usedEl.GetInt32();
-            if (root.TryGetProperty("plan_limit", out var limitEl)) limit = limitEl.GetInt32();
-
-            return (used, limit, true);
-        }
-        catch
-        {
-            return (0, 800, true);
-        }
-    }
+    public Task<(int Used, int Limit, bool Configured)> GetQuotaAsync()
+        => Task.FromResult((0, 0, false));
 
     public async Task<Dictionary<int, PriceSnapshot?>> GetLatestPricesAsync(IEnumerable<int> instrumentIds)
     {
@@ -159,5 +95,27 @@ public class PriceService(AppDbContext db, IHttpClientFactory httpClientFactory,
             .ToListAsync();
 
         return ids.ToDictionary(id => id, id => snapshots.FirstOrDefault(s => s.InstrumentId == id));
+    }
+
+    private static string ToYahooTicker(string ticker)
+    {
+        if (ticker.Contains('/'))
+            return ticker.Replace('/', '-');
+
+        var colonIndex = ticker.IndexOf(':');
+        if (colonIndex < 0) return ticker;
+
+        var symbol = ticker[..colonIndex];
+        var exchange = ticker[(colonIndex + 1)..];
+
+        return exchange switch
+        {
+            "XETR" => $"{symbol}.DE",
+            "XMUN" => $"{symbol}.MU",
+            "XAMS" => $"{symbol}.AS",
+            "XPAR" => $"{symbol}.PA",
+            "XLON" => $"{symbol}.L",
+            _ => ticker
+        };
     }
 }

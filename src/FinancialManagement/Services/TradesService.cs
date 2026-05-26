@@ -8,7 +8,7 @@ namespace FinancialManagement.Services;
 
 public class TradesService(AppDbContext db)
 {
-    public async Task<TradesIndexViewModel> GetIndexAsync(string filter)
+    public async Task<TradesIndexViewModel> GetIndexAsync(string filter, string ticker = "")
     {
         var query = db.Trades.Include(t => t.Instrument).AsQueryable();
 
@@ -19,12 +19,24 @@ public class TradesService(AppDbContext db)
             _        => query,
         };
 
+        if (!string.IsNullOrEmpty(ticker))
+            query = query.Where(t => t.Instrument.Ticker == ticker);
+
         var trades = await query.OrderByDescending(t => t.EntryDate).ToListAsync();
+
+        var availableTickers = await db.Trades
+            .Include(t => t.Instrument)
+            .Select(t => t.Instrument.Ticker)
+            .Distinct()
+            .OrderBy(t => t)
+            .ToListAsync();
 
         return new TradesIndexViewModel
         {
             Trades = trades,
             Filter = filter,
+            Ticker = ticker,
+            AvailableTickers = availableTickers,
         };
     }
 

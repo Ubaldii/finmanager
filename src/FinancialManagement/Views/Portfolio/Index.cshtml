@@ -63,11 +63,9 @@
             <table class="w-full">
                 <thead>
                     <tr class="border-b border-bg-border">
-                        <th class="table-header text-left">Ticker</th>
+                        <th class="table-header text-left">Strumento</th>
                         <th class="table-header text-right">PMC</th>
                         <th class="table-header text-right">Prezzo</th>
-                        <th class="table-header text-right">PMC vs Prezzo</th>
-                        <th class="table-header text-right">Qtà</th>
                         <th class="table-header text-right">Investito</th>
                         <th class="table-header text-right">Valore</th>
                         <th class="table-header text-right">P&L €</th>
@@ -78,30 +76,17 @@
                     @foreach (var pos in Model.Positions)
                     {
                         var inst = pos.Instrument;
-                        decimal pmcVsCurrent = pos.PmcVsCurrentPct;
-                        string pmcVsClass = pmcVsCurrent <= 0 ? "text-positive" : "text-negative";
                         <tr class="hover:bg-bg-hover transition-colors">
                             <td class="table-cell">
-                                <a href="/Instruments/Details/@inst.Id" class="font-mono font-semibold text-text-primary hover:text-accent transition-colors">
-                                    @inst.Ticker
+                                <a href="/Instruments/Details/@inst.Id" class="font-semibold text-text-primary hover:text-accent transition-colors">
+                                    @inst.Name
                                 </a>
-                                <span class="text-xs text-text-muted ml-2">@inst.Currency</span>
+                                <span class="text-xs text-text-muted font-mono ml-2">@inst.Ticker</span>
                             </td>
                             <td class="table-cell text-right font-mono text-sm">@(pos.PMC > 0 ? Fmt(pos.PMC) : "—")</td>
                             <td class="table-cell text-right font-mono text-sm">
                                 @(pos.CurrentPrice.HasValue ? Fmt(pos.CurrentPrice.Value) : "—")
                             </td>
-                            <td class="table-cell text-right font-mono text-sm">
-                                @if (pos.CurrentPrice.HasValue && pos.PMC > 0)
-                                {
-                                    <span class="@pmcVsClass font-semibold">@FmtPct(pmcVsCurrent)</span>
-                                }
-                                else
-                                {
-                                    <span class="badge-neutral">—</span>
-                                }
-                            </td>
-                            <td class="table-cell text-right font-mono text-sm">@pos.OpenQuantity.ToString("0.########")</td>
                             <td class="table-cell text-right font-mono text-sm">€@Fmt(pos.CurrentInvested)</td>
                             <td class="table-cell text-right font-mono text-sm">
                                 @(pos.CurrentValue > 0 ? $"€{Fmt(pos.CurrentValue)}" : "—")
@@ -125,7 +110,7 @@
                 </tbody>
                 <tfoot class="border-t-2 border-bg-border">
                     <tr>
-                        <td colspan="5" class="table-cell text-xs text-text-muted">Totale</td>
+                        <td colspan="3" class="table-cell text-xs text-text-muted">Totale</td>
                         <td class="table-cell text-right font-mono text-sm font-semibold">€@Fmt(totalInvested)</td>
                         <td class="table-cell text-right font-mono text-sm font-semibold">@(totalValue > 0 ? $"€{Fmt(totalValue)}" : "—")</td>
                         <td class="table-cell text-right">

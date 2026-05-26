@@ -7,9 +7,9 @@ namespace FinancialManagement.Controllers;
 public class TradesController(TradesService tradesService) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index(string filter = "all")
+    public async Task<IActionResult> Index(string filter = "all", string ticker = "")
     {
-        var vm = await tradesService.GetIndexAsync(filter);
+        var vm = await tradesService.GetIndexAsync(filter, ticker);
         return View(vm);
     }
 
