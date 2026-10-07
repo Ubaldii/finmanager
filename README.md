@@ -6,7 +6,6 @@ App web locale per la gestione finanziaria personale di ETF e Azioni.
 
 - **Backend:** ASP.NET Core 10 MVC + EF Core + SQLite
 - **Frontend:** Razor Views + Tailwind CSS v3
-- **Extra:** WinForms System Tray app
 
 ## Setup
 
@@ -29,7 +28,7 @@ npm run watch          # oppure: npm run build
 # 6. Avvia l'app
 dotnet run
 
-# → http://localhost:5000
+# → http://localhost:5099
 ```
 
 ## Comandi utili
@@ -50,8 +49,5 @@ Il menu è una **ruota radiale** in basso al centro — click per aprire, click 
 ## Prezzi
 
 I prezzi si aggiornano **solo manualmente** (Dashboard → "Aggiorna prezzi").
-Richiede una API key gratuita di [Twelve Data](https://twelvedata.com) — configurabile in Impostazioni.
-
-## System Tray
-
-La Tray app (`src/FinancialManagement.Tray`) avvia il server web in background e aggiunge un'icona nell'area notifiche di Windows.
+Arrivano da [JustETF](https://www.justetf.com) per ISIN, in EUR: vengono aggiornati solo gli strumenti
+di tipo ETF con l'ISIN compilato, al massimo una volta al giorno per ETF.
