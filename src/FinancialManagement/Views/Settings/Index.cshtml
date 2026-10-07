@@ -1,109 +1,12 @@
-@model FinancialManagement.ViewModels.SettingsViewModel
 @{
     ViewData["Title"] = "Impostazioni";
-    string apiKey = Model.ApiKey;
-    double dbSizeKb = Model.DbSizeKb;
-    int snapshotCount = Model.SnapshotCount;
-    int oldCount = Model.OldSnapshotCount;
 }
 
 <div class="max-w-2xl mx-auto px-6 py-8 space-y-6">
 
     <div>
         <h1 class="page-title">Impostazioni</h1>
-        <p class="page-subtitle mt-1">Configurazione e gestione database</p>
-    </div>
-
-    @if (TempData["Success"] is string msg)
-    {
-        <div class="px-4 py-3 rounded-lg bg-positive/10 border border-positive/30 text-positive text-sm">@msg</div>
-    }
-
-    @* API Key *@
-    <div class="card space-y-4">
-        <h2 class="text-sm font-semibold text-text-primary">Twelve Data API Key</h2>
-        <p class="text-xs text-text-muted">
-            Gratuita su <span class="font-mono text-text-secondary">twelvedata.com</span> — 800 richieste/giorno.
-            Usata per aggiornare i prezzi manualmente.
-        </p>
-        <form asp-action="SaveApiKey" method="post" class="flex gap-3">
-            @Html.AntiForgeryToken()
-            <input type="text" name="apiKey" value="@apiKey"
-                   class="input font-mono flex-1"
-                   placeholder="Incolla qui la tua API key..." />
-            <button type="submit" class="btn-primary whitespace-nowrap">Salva</button>
-        </form>
-        @if (!string.IsNullOrEmpty(apiKey))
-        {
-            <p class="text-xs text-positive">✓ API key configurata</p>
-        }
-    </div>
-
-    @* Gestione Database *@
-    <div class="card space-y-5">
-        <h2 class="text-sm font-semibold text-text-primary">Gestione Database</h2>
-
-        <div class="grid grid-cols-3 gap-4">
-            <div class="bg-bg-surface rounded-lg p-3 border border-bg-border">
-                <p class="text-xs text-text-muted mb-1">Dimensione DB</p>
-                <p class="font-mono text-sm text-text-primary">@dbSizeKb.ToString("0.0") KB</p>
-            </div>
-            <div class="bg-bg-surface rounded-lg p-3 border border-bg-border">
-                <p class="text-xs text-text-muted mb-1">Snapshot totali</p>
-                <p class="font-mono text-sm text-text-primary">@snapshotCount</p>
-            </div>
-            <div class="bg-bg-surface rounded-lg p-3 border border-bg-border">
-                <p class="text-xs text-text-muted mb-1">Snapshot &gt;14gg</p>
-                <p class="font-mono text-sm @(oldCount > 0 ? "text-negative" : "text-text-primary")">@oldCount</p>
-            </div>
-        </div>
-
-        <div class="space-y-3 pt-2 border-t border-bg-border">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-text-primary">Pulisci storico &gt;14 giorni</p>
-                    <p class="text-xs text-text-muted mt-0.5">Rimuove @oldCount snapshot precedenti ai 14 giorni</p>
-                </div>
-                <form asp-action="CleanOldPrices" method="post"
-                      onsubmit="return confirm('Eliminare i @oldCount snapshot più vecchi di 14 giorni?')">
-                    @Html.AntiForgeryToken()
-                    <button type="submit" class="btn-ghost" @(oldCount == 0 ? "disabled" : "")>
-                        Pulisci vecchi
-                    </button>
-                </form>
-            </div>
-
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm text-text-primary">Svuota tutto lo storico prezzi</p>
-                    <p class="text-xs text-text-muted mt-0.5">Elimina tutti i @snapshotCount snapshot — non reversibile</p>
-                </div>
-                <form asp-action="CleanAllPrices" method="post"
-                      onsubmit="return confirm('Eliminare TUTTI i @snapshotCount snapshot prezzi? Non reversibile.')">
-                    @Html.AntiForgeryToken()
-                    <button type="submit" class="btn-danger" @(snapshotCount == 0 ? "disabled" : "")>
-                        Svuota tutto
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    @* Info app *@
-    <div class="card space-y-2">
-        <h2 class="text-sm font-semibold text-text-primary">Info</h2>
-        <div class="flex justify-between text-sm">
-            <span class="text-text-muted">Versione</span>
-            <span class="font-mono text-text-secondary">1.0.0</span>
-        </div>
-        <div class="flex justify-between text-sm">
-            <span class="text-text-muted">Stack</span>
-            <span class="font-mono text-text-secondary">ASP.NET Core 10 + SQLite</span>
-        </div>
-        <div class="flex justify-between text-sm">
-            <span class="text-text-muted">Data</span>
-            <span class="font-mono text-text-secondary">@DateTime.Now.ToString("dd/MM/yyyy")</span>
-        </div>
+        <p class="page-subtitle mt-1">Nessuna impostazione disponibile</p>
     </div>
 
 </div>
