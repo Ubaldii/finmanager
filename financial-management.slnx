@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/FinancialManagement.Tray/FinancialManagement.Tray.csproj" />
     <Project Path="src/FinancialManagement/FinancialManagement.csproj" />
   </Folder>
 </Solution>
