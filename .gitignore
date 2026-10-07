@@ -12,7 +12,7 @@ node_modules/
 npm-debug.log*
 
 # Tailwind generated
-wwwroot/css/output.css
+src/FinancialManagement/wwwroot/css/output.css
 
 # .NET user files
 *.user
