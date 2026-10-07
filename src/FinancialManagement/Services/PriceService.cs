@@ -1,89 +1,92 @@
-using System.Text.Json;
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
 using FinancialManagement.Data;
 using FinancialManagement.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinancialManagement.Services;
 
-public class PriceService(AppDbContext db)
+public class PriceService(AppDbContext db, HttpClient http)
 {
-    private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+    public const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+    // Scraping educato: una richiesta per ETF, distanziate, e niente richieste per chi è già aggiornato oggi.
+    private static readonly TimeSpan DelayBetweenRequests = TimeSpan.FromSeconds(1);
 
     public async Task<(int updated, int failed, string message, IReadOnlyList<string> errors)> UpdateAllPricesAsync()
     {
-        var instruments = await db.Instruments.ToListAsync();
-        if (instruments.Count == 0)
-            return (0, 0, "Nessuno strumento da aggiornare.", []);
+        // Solo ETF: le azioni (es. Nvidia) e le crypto sono gestite fuori da FinManager.
+        var etfs = await db.Instruments.Where(i => i.Type == InstrumentType.ETF).ToListAsync();
+        if (etfs.Count == 0)
+            return (0, 0, "Nessun ETF da aggiornare.", []);
 
-        using var client = new HttpClient();
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        var today = DateTime.UtcNow.Date;
+        var updatedToday = await db.PriceSnapshots
+            .Where(p => p.FetchedAt >= today)
+            .Select(p => p.InstrumentId)
+            .Distinct()
+            .ToListAsync();
 
-        int updated = 0, failed = 0;
+        int updated = 0, failed = 0, skipped = 0;
         var errors = new List<string>();
+        var first = true;
 
-        foreach (var instrument in instruments)
+        foreach (var etf in etfs)
         {
-            var yahooTicker = ToYahooTicker(instrument.Ticker);
-            var url = $"https://query2.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooTicker)}?interval=1d&range=1d";
+            if (string.IsNullOrWhiteSpace(etf.ISIN))
+            {
+                errors.Add($"{etf.Ticker}: ISIN mancante");
+                failed++;
+                continue;
+            }
 
+            if (updatedToday.Contains(etf.Id))
+            {
+                skipped++;
+                continue;
+            }
+
+            if (!first) await Task.Delay(DelayBetweenRequests);
+            first = false;
+
+            var isin = Uri.EscapeDataString(etf.ISIN.Trim().ToUpperInvariant());
             try
             {
-                var response = await client.GetAsync(url);
-                if (!response.IsSuccessStatusCode)
+                var quote = await http.GetFromJsonAsync<JustEtfQuote>(
+                    $"https://www.justetf.com/api/etfs/{isin}/quote?locale=it&currency=EUR&isin={isin}");
+
+                // ISIN sconosciuto a JustETF: risponde 200 con tutti i campi a null.
+                if (quote?.LatestQuote is not { Raw: > 0 } latest)
                 {
-                    errors.Add($"{instrument.Ticker}: HTTP {(int)response.StatusCode}");
+                    errors.Add($"{etf.Ticker}: prezzo non disponibile su JustETF per {etf.ISIN}");
                     failed++;
                     continue;
                 }
 
-                var json = await response.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(json);
-                var root = doc.RootElement;
-
-                decimal price = 0, change = 0, changePct = 0;
-
-                if (root.TryGetProperty("chart", out var chart) &&
-                    chart.TryGetProperty("result", out var results) &&
-                    results.ValueKind == JsonValueKind.Array &&
-                    results.GetArrayLength() > 0 &&
-                    results[0].TryGetProperty("meta", out var meta))
+                db.PriceSnapshots.Add(new PriceSnapshot
                 {
-                    if (meta.TryGetProperty("regularMarketPrice", out var p)) price = p.GetDecimal();
-                    if (meta.TryGetProperty("regularMarketChange", out var c)) change = c.GetDecimal();
-                    if (meta.TryGetProperty("regularMarketChangePercent", out var pc)) changePct = pc.GetDecimal();
-                }
-
-                if (price > 0)
-                {
-                    db.PriceSnapshots.Add(new PriceSnapshot
-                    {
-                        InstrumentId = instrument.Id,
-                        Price = price,
-                        Change = change,
-                        ChangePercent = changePct,
-                        FetchedAt = DateTime.UtcNow
-                    });
-                    updated++;
-                }
-                else
-                {
-                    errors.Add($"{instrument.Ticker}: prezzo non disponibile nella risposta");
-                    failed++;
-                }
+                    InstrumentId = etf.Id,
+                    Price = latest.Raw,
+                    Change = quote.DtdAmt?.Raw,
+                    ChangePercent = quote.DtdPrc?.Raw,
+                    FetchedAt = DateTime.UtcNow
+                });
+                updated++;
             }
             catch (Exception ex)
             {
-                errors.Add($"{instrument.Ticker}: {ex.Message}");
+                errors.Add($"{etf.Ticker}: {ex.Message}");
                 failed++;
             }
         }
 
         await db.SaveChangesAsync();
-        return (updated, failed, $"Aggiornati {updated} strumenti" + (failed > 0 ? $", {failed} falliti." : "."), errors);
-    }
 
-    public Task<(int Used, int Limit, bool Configured)> GetQuotaAsync()
-        => Task.FromResult((0, 0, false));
+        var message = $"Aggiornati {updated} ETF"
+            + (skipped > 0 ? $", {skipped} già aggiornati oggi" : "")
+            + (failed > 0 ? $", {failed} falliti." : ".");
+        return (updated, failed, message, errors);
+    }
 
     public async Task<Dictionary<int, PriceSnapshot?>> GetLatestPricesAsync(IEnumerable<int> instrumentIds)
     {
@@ -97,25 +100,10 @@ public class PriceService(AppDbContext db)
         return ids.ToDictionary(id => id, id => snapshots.FirstOrDefault(s => s.InstrumentId == id));
     }
 
-    private static string ToYahooTicker(string ticker)
-    {
-        if (ticker.Contains('/'))
-            return ticker.Replace('/', '-');
+    private sealed record JustEtfQuote(
+        [property: JsonPropertyName("latestQuote")] JustEtfValue? LatestQuote,
+        [property: JsonPropertyName("dtdAmt")] JustEtfValue? DtdAmt,
+        [property: JsonPropertyName("dtdPrc")] JustEtfValue? DtdPrc);
 
-        var colonIndex = ticker.IndexOf(':');
-        if (colonIndex < 0) return ticker;
-
-        var symbol = ticker[..colonIndex];
-        var exchange = ticker[(colonIndex + 1)..];
-
-        return exchange switch
-        {
-            "XETR" => $"{symbol}.DE",
-            "XMUN" => $"{symbol}.MU",
-            "XAMS" => $"{symbol}.AS",
-            "XPAR" => $"{symbol}.PA",
-            "XLON" => $"{symbol}.L",
-            _ => ticker
-        };
-    }
+    private sealed record JustEtfValue([property: JsonPropertyName("raw")] decimal Raw);
 }

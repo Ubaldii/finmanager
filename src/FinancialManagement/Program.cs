@@ -10,7 +10,11 @@ var dbPath = Path.Combine(builder.Environment.ContentRootPath, "financial.db");
 builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseSqlite($"Data Source={dbPath}"));
 
-builder.Services.AddScoped<PriceService>();
+builder.Services.AddHttpClient<PriceService>(c =>
+{
+    c.DefaultRequestHeaders.UserAgent.ParseAdd(PriceService.UserAgent);
+    c.Timeout = TimeSpan.FromSeconds(20);
+});
 builder.Services.AddScoped<InstrumentsService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<PortfolioService>();
