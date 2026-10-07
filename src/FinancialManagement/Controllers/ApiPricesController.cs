@@ -7,15 +7,6 @@ namespace FinancialManagement.Controllers;
 [IgnoreAntiforgeryToken]
 public class ApiPricesController(PriceService priceService) : Controller
 {
-    [HttpGet("quota")]
-    public async Task<IActionResult> Quota()
-    {
-        var (used, limit, configured) = await priceService.GetQuotaAsync();
-        if (!configured)
-            return Ok(new { configured = false });
-        return Ok(new { configured = true, used, limit, remaining = limit - used });
-    }
-
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh()
     {
