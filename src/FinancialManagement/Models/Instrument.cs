@@ -34,4 +34,5 @@ public class Instrument
 
     public ICollection<Trade> Trades { get; set; } = [];
     public ICollection<PriceSnapshot> PriceSnapshots { get; set; } = [];
+    public ICollection<PriceHistory> PriceHistory { get; set; } = [];
 }

@@ -6,8 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinancialManagement.Services;
 
-public class TradesService(AppDbContext db)
+public class TradesService(AppDbContext db, PriceService priceService)
 {
+    public Task<(DateOnly Date, decimal Close)?> GetHistoricalCloseAsync(int instrumentId, DateOnly date) =>
+        priceService.GetCloseOnAsync(instrumentId, date);
+
     public async Task<TradesIndexViewModel> GetIndexAsync(string filter, string ticker = "")
     {
         var query = db.Trades.Include(t => t.Instrument).AsQueryable();

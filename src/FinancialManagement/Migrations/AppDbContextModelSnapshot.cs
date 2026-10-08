@@ -15,7 +15,7 @@ namespace FinancialManagement.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.8");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.12");
 
             modelBuilder.Entity("FinancialManagement.Models.AppSetting", b =>
                 {
@@ -29,7 +29,7 @@ namespace FinancialManagement.Migrations
 
                     b.HasKey("Key");
 
-                    b.ToTable("AppSettings", (string)null);
+                    b.ToTable("AppSettings");
                 });
 
             modelBuilder.Entity("FinancialManagement.Models.Instrument", b =>
@@ -79,7 +79,30 @@ namespace FinancialManagement.Migrations
                     b.HasIndex("Ticker")
                         .IsUnique();
 
-                    b.ToTable("Instruments", (string)null);
+                    b.ToTable("Instruments");
+                });
+
+            modelBuilder.Entity("FinancialManagement.Models.PriceHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Close")
+                        .HasColumnType("decimal(18,8)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("InstrumentId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstrumentId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("PriceHistory");
                 });
 
             modelBuilder.Entity("FinancialManagement.Models.PriceSnapshot", b =>
@@ -107,7 +130,7 @@ namespace FinancialManagement.Migrations
 
                     b.HasIndex("InstrumentId", "FetchedAt");
 
-                    b.ToTable("PriceSnapshots", (string)null);
+                    b.ToTable("PriceSnapshots");
                 });
 
             modelBuilder.Entity("FinancialManagement.Models.Trade", b =>
@@ -153,7 +176,18 @@ namespace FinancialManagement.Migrations
 
                     b.HasIndex("InstrumentId");
 
-                    b.ToTable("Trades", (string)null);
+                    b.ToTable("Trades");
+                });
+
+            modelBuilder.Entity("FinancialManagement.Models.PriceHistory", b =>
+                {
+                    b.HasOne("FinancialManagement.Models.Instrument", "Instrument")
+                        .WithMany("PriceHistory")
+                        .HasForeignKey("InstrumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Instrument");
                 });
 
             modelBuilder.Entity("FinancialManagement.Models.PriceSnapshot", b =>
@@ -180,6 +214,8 @@ namespace FinancialManagement.Migrations
 
             modelBuilder.Entity("FinancialManagement.Models.Instrument", b =>
                 {
+                    b.Navigation("PriceHistory");
+
                     b.Navigation("PriceSnapshots");
 
                     b.Navigation("Trades");

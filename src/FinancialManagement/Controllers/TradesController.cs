@@ -35,6 +35,15 @@ public class TradesController(TradesService tradesService) : Controller
     }
 
     [HttpGet]
+    public async Task<IActionResult> HistoricalPrice(int instrumentId, DateOnly date)
+    {
+        var close = await tradesService.GetHistoricalCloseAsync(instrumentId, date);
+        return close is { } c
+            ? Json(new { found = true, price = c.Close, date = c.Date.ToString("dd/MM/yyyy") })
+            : Json(new { found = false });
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
         var vm = await tradesService.GetFormViewModelAsync(tradeId: id);

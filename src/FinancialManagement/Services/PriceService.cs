@@ -13,6 +13,9 @@ public class PriceService(AppDbContext db, HttpClient http)
     // Scraping educato: una richiesta per ETF, distanziate, e niente richieste per chi è già aggiornato oggi.
     private static readonly TimeSpan DelayBetweenRequests = TimeSpan.FromSeconds(1);
 
+    // Anni di storico scaricati al primo giro: lo scoring (FM-5) usa finestre fino a 12 mesi.
+    private const int HistoryYears = 2;
+
     public async Task<(int updated, int failed, string message, IReadOnlyList<string> errors)> UpdateAllPricesAsync()
     {
         // Solo ETF: le azioni (es. Nvidia) e le crypto sono gestite fuori da FinManager.
@@ -27,9 +30,15 @@ public class PriceService(AppDbContext db, HttpClient http)
             .Distinct()
             .ToListAsync();
 
-        int updated = 0, failed = 0, skipped = 0;
+        int updated = 0, failed = 0, skipped = 0, historyDays = 0;
         var errors = new List<string>();
         var first = true;
+
+        async Task PoliteDelayAsync()
+        {
+            if (!first) await Task.Delay(DelayBetweenRequests);
+            first = false;
+        }
 
         foreach (var etf in etfs)
         {
@@ -40,16 +49,28 @@ public class PriceService(AppDbContext db, HttpClient http)
                 continue;
             }
 
+            var isin = Uri.EscapeDataString(etf.ISIN.Trim().ToUpperInvariant());
+
+            try
+            {
+                historyDays += await UpdateHistoryAsync(etf, isin, PoliteDelayAsync);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                // ISIN sconosciuto: lo segnala già la richiesta del prezzo qui sotto.
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"{etf.Ticker}: storico non scaricato ({ex.Message})");
+            }
+
             if (updatedToday.Contains(etf.Id))
             {
                 skipped++;
                 continue;
             }
 
-            if (!first) await Task.Delay(DelayBetweenRequests);
-            first = false;
-
-            var isin = Uri.EscapeDataString(etf.ISIN.Trim().ToUpperInvariant());
+            await PoliteDelayAsync();
             try
             {
                 var quote = await http.GetFromJsonAsync<JustEtfQuote>(
@@ -81,11 +102,117 @@ public class PriceService(AppDbContext db, HttpClient http)
         }
 
         await db.SaveChangesAsync();
+        var filledTrades = await FillMissingEntryPricesAsync();
 
         var message = $"Aggiornati {updated} ETF"
             + (skipped > 0 ? $", {skipped} già aggiornati oggi" : "")
-            + (failed > 0 ? $", {failed} falliti." : ".");
+            + (failed > 0 ? $", {failed} falliti" : "")
+            + (historyDays > 0 ? $", {historyDays} giorni di storico scaricati" : "")
+            + (filledTrades > 0 ? $", {filledTrades} prezzi di carico ricostruiti" : "")
+            + ".";
         return (updated, failed, message, errors);
+    }
+
+    // Scarica la serie storica da JustETF (una richiesta per ETF) e la salva in PriceHistory.
+    // Al primo giro prende HistoryYears anni (o dal primo ingresso, se più vecchio); poi solo i giorni mancanti.
+    // Restituisce il numero di giorni nuovi salvati.
+    private async Task<int> UpdateHistoryAsync(Instrument etf, string isin, Func<Task> politeDelay)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (today.DayOfWeek == DayOfWeek.Saturday) today = today.AddDays(-1);
+        if (today.DayOfWeek == DayOfWeek.Sunday) today = today.AddDays(-2);
+
+        var start = today.AddYears(-HistoryYears);
+        var firstEntry = await db.Trades
+            .Where(t => t.InstrumentId == etf.Id)
+            .OrderBy(t => t.EntryDate)
+            .Select(t => (DateTime?)t.EntryDate)
+            .FirstOrDefaultAsync();
+        DateOnly? firstEntryDate = firstEntry is { } fe ? DateOnly.FromDateTime(fe) : null;
+        if (firstEntryDate < start)
+            start = firstEntryDate.Value;
+
+        var stored = await db.PriceHistory
+            .Where(p => p.InstrumentId == etf.Id)
+            .GroupBy(p => p.InstrumentId)
+            .Select(g => new { Min = g.Min(p => p.Date), Max = g.Max(p => p.Date) })
+            .FirstOrDefaultAsync();
+
+        // Il primo giro scarica già da start: se lo storico parte più tardi è perché l'ETF è più giovane.
+        // Si riscarica tutto solo se è stato aggiunto un ingresso più vecchio dello storico salvato.
+        var coversStart = stored is not null && (firstEntryDate is null || stored.Min <= firstEntryDate.Value.AddDays(7));
+
+        // Già aggiornato a oggi: niente richiesta (un eventuale valore parziale di oggi si corregge al giro dopo).
+        if (coversStart && stored!.Max >= today)
+            return 0;
+
+        var from = coversStart ? stored!.Max : start;
+
+        await politeDelay();
+        var chart = await http.GetFromJsonAsync<JustEtfChart>(
+            $"https://www.justetf.com/api/etfs/{isin}/performance-chart?locale=it&currency=EUR"
+            + $"&valuesType=MARKET_VALUE&reduceData=false&includeDividends=false"
+            + $"&dateFrom={from:yyyy-MM-dd}&dateTo={today:yyyy-MM-dd}");
+
+        var existing = await db.PriceHistory
+            .Where(p => p.InstrumentId == etf.Id && p.Date >= from)
+            .ToDictionaryAsync(p => p.Date);
+
+        var added = 0;
+        foreach (var point in chart?.Series ?? [])
+        {
+            // JustETF riempie sabato e domenica ripetendo il venerdì: non sono giorni di borsa.
+            if (point.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
+            if (point.Value is not { Raw: > 0 } value) continue;
+
+            if (existing.TryGetValue(point.Date, out var row))
+            {
+                row.Close = value.Raw;
+            }
+            else
+            {
+                var newRow = new PriceHistory { InstrumentId = etf.Id, Date = point.Date, Close = value.Raw };
+                db.PriceHistory.Add(newRow);
+                existing[point.Date] = newRow;
+                added++;
+            }
+        }
+
+        return added;
+    }
+
+    // Ingressi senza prezzo di carico (EntryPrice a 0): lo ricostruisce dalla chiusura del giorno dell'ingresso.
+    private async Task<int> FillMissingEntryPricesAsync()
+    {
+        var trades = await db.Trades
+            .Where(t => t.EntryPrice <= 0 && t.Instrument.Type == InstrumentType.ETF)
+            .ToListAsync();
+
+        var filled = 0;
+        foreach (var trade in trades)
+        {
+            var close = await GetCloseOnAsync(trade.InstrumentId, DateOnly.FromDateTime(trade.EntryDate));
+            if (close is null) continue;
+            trade.EntryPrice = close.Value.Close;
+            filled++;
+        }
+
+        if (filled > 0) await db.SaveChangesAsync();
+        return filled;
+    }
+
+    // Chiusura del giorno indicato o, se era festivo, dell'ultimo giorno di borsa precedente (al massimo una settimana prima).
+    public async Task<(DateOnly Date, decimal Close)?> GetCloseOnAsync(int instrumentId, DateOnly date)
+    {
+        // Data mancante o non valida nella richiesta: il binding dà DateOnly.MinValue.
+        if (date.Year < 1990) return null;
+
+        var weekBefore = date.AddDays(-7);
+        var row = await db.PriceHistory
+            .Where(p => p.InstrumentId == instrumentId && p.Date <= date && p.Date >= weekBefore)
+            .OrderByDescending(p => p.Date)
+            .FirstOrDefaultAsync();
+        return row is null ? null : (row.Date, row.Close);
     }
 
     public async Task<Dictionary<int, PriceSnapshot?>> GetLatestPricesAsync(IEnumerable<int> instrumentIds)
@@ -106,4 +233,11 @@ public class PriceService(AppDbContext db, HttpClient http)
         [property: JsonPropertyName("dtdPrc")] JustEtfValue? DtdPrc);
 
     private sealed record JustEtfValue([property: JsonPropertyName("raw")] decimal Raw);
+
+    private sealed record JustEtfChart(
+        [property: JsonPropertyName("series")] List<JustEtfChartPoint>? Series);
+
+    private sealed record JustEtfChartPoint(
+        [property: JsonPropertyName("date")] DateOnly Date,
+        [property: JsonPropertyName("value")] JustEtfValue? Value);
 }
