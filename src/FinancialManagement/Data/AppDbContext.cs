@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Instrument> Instruments => Set<Instrument>();
     public DbSet<Trade> Trades => Set<Trade>();
     public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
+    public DbSet<PriceHistory> PriceHistory => Set<PriceHistory>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -18,5 +19,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<PriceSnapshot>()
             .HasIndex(p => new { p.InstrumentId, p.FetchedAt });
+
+        modelBuilder.Entity<PriceHistory>()
+            .HasIndex(p => new { p.InstrumentId, p.Date })
+            .IsUnique();
     }
 }

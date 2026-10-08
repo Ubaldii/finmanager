@@ -37,6 +37,7 @@
                 <div>
                     <label id="price-label" for="Trade_EntryPrice" class="block text-xs text-text-muted mb-1.5">Prezzo acquisto *</label>
                     <input asp-for="Trade.EntryPrice" id="entry-price" type="number" step="any" class="input font-mono" placeholder="0.00" />
+                    <p id="price-hint" class="text-xs text-text-muted mt-1"></p>
                     <span asp-validation-for="Trade.EntryPrice" class="text-xs text-negative mt-1 block"></span>
                 </div>
             </div>
@@ -101,6 +102,35 @@
     const entryPrice  = document.getElementById('entry-price');
     const capitaleIn  = document.getElementById('capitale');
     const qtyInput    = document.getElementById('quantity');
+    const instrSelect = document.getElementById('Trade_InstrumentId');
+    const dateInput   = document.getElementById('Trade_EntryDate');
+    const priceHint   = document.getElementById('price-hint');
+
+    // Prezzo vuoto o scritto da noi: si può riempire con la chiusura storica. Se l'utente lo digita, non lo tocchiamo.
+    let priceFromHistory = !(parseFloat(entryPrice.value) > 0);
+
+    let lastRequest = 0;
+
+    async function fillHistoricalPrice() {
+        if (!priceFromHistory || !instrSelect.value || !dateInput.value) return;
+        const request = ++lastRequest;
+        let data = null;
+        try {
+            const res = await fetch(`/Trades/HistoricalPrice?instrumentId=${instrSelect.value}&date=${dateInput.value}`);
+            if (res.ok) data = await res.json();
+        } catch { /* rete giù: resta l'inserimento a mano */ }
+        // Scarta risposte superate da un cambio successivo di strumento o data.
+        if (!priceFromHistory || request !== lastRequest) return;
+        if (data?.found) {
+            entryPrice.value = data.price;
+            // Per oggi JustETF può dare un valore ancora parziale della giornata.
+            const isToday = dateInput.value === new Date().toLocaleDateString('sv');
+            priceHint.textContent = isToday ? `Ultimo prezzo JustETF (${data.date})` : `Chiusura JustETF del ${data.date}`;
+            calcQty();
+        } else {
+            priceHint.textContent = data ? 'Nessuna chiusura storica per questa data' : 'Prezzo storico non disponibile';
+        }
+    }
 
     function updateLayout() {
         const isBuy = dirSelect.value === '0';
@@ -117,9 +147,16 @@
     }
 
     dirSelect.addEventListener('change', updateLayout);
-    entryPrice.addEventListener('input', calcQty);
+    entryPrice.addEventListener('input', () => {
+        priceFromHistory = false;
+        priceHint.textContent = '';
+        calcQty();
+    });
     capitaleIn.addEventListener('input', calcQty);
+    instrSelect.addEventListener('change', fillHistoricalPrice);
+    dateInput.addEventListener('change', fillHistoricalPrice);
 
     updateLayout();
+    fillHistoricalPrice();
 })();
 </script>
