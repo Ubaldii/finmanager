@@ -12,6 +12,13 @@ public class PacController(PacService pacService) : Controller
     }
 
     [HttpPost]
+    public async Task<IActionResult> SetWindow(int months)
+    {
+        await pacService.SetWindowMonthsAsync(months);
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
     public async Task<IActionResult> SaveTrades([FromBody] SavePacRequest request)
     {
         var (saved, skipped) = await pacService.SaveTradesAsync(request);

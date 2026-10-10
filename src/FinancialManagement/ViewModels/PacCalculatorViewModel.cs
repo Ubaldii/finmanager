@@ -4,6 +4,7 @@ public class PacCalculatorViewModel
 {
     public decimal TotalAmount { get; set; }
     public int WindowMonths { get; set; }
+    public List<int> WindowOptions { get; set; } = [];
     public List<PacItemViewModel> Items { get; set; } = [];
 }
 

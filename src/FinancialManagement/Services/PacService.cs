@@ -10,8 +10,11 @@ public class PacService(AppDbContext db, PriceService priceService)
     // Una tranche del PAC: un importo mensile in due versamenti.
     private const decimal TrancheAmount = 200m;
 
-    // Finestra della media mobile, uguale per tutti gli ETF (diventerà un'impostazione con FM-7).
-    private const int WindowMonths = 6;
+    // Finestra della media mobile in mesi, uguale per tutti gli ETF: si sceglie dalla pagina PAC e resta salvata in AppSettings.
+    private const string WindowMonthsKey = "PacWindowMonths";
+    private const int DefaultWindowMonths = 6;
+    private const int MinWindowMonths = 3;
+    private const int MaxWindowMonths = 12;
 
     // Chiusure minime per mese di finestra perché la media sia significativa (un mese ha circa 21 giorni di borsa).
     private const int MinClosesPerMonth = 15;
@@ -27,7 +30,8 @@ public class PacService(AppDbContext db, PriceService priceService)
         var ids = etfs.Select(i => i.Id).ToList();
         var prices = await priceService.GetLatestPricesAsync(ids);
 
-        var from = DateOnly.FromDateTime(DateTime.Today).AddMonths(-WindowMonths);
+        var windowMonths = await GetWindowMonthsAsync();
+        var from = DateOnly.FromDateTime(DateTime.Today).AddMonths(-windowMonths);
         var history = (await db.PriceHistory
                 .Where(p => ids.Contains(p.InstrumentId) && p.Date >= from)
                 .OrderBy(p => p.Date)
@@ -55,7 +59,7 @@ public class PacService(AppDbContext db, PriceService priceService)
 
             if (price is null)
                 item.ScoreNote = "Prezzo mancante";
-            else if (closes.Count < WindowMonths * MinClosesPerMonth)
+            else if (closes.Count < windowMonths * MinClosesPerMonth)
                 item.ScoreNote = "Storico insufficiente";
             else if (PacScoring.Distance(closes, price.Value) is { } score)
                 (item.Average, item.Distance) = score;
@@ -72,10 +76,32 @@ public class PacService(AppDbContext db, PriceService priceService)
         return new PacCalculatorViewModel
         {
             TotalAmount = TrancheAmount,
-            WindowMonths = WindowMonths,
+            WindowMonths = windowMonths,
+            WindowOptions = Enumerable.Range(MinWindowMonths, MaxWindowMonths - MinWindowMonths + 1).ToList(),
             // Dal più sotto la media al più sopra; in fondo quelli senza punteggio.
             Items = items.OrderBy(i => i.Distance ?? decimal.MaxValue).ThenBy(i => i.Ticker).ToList(),
         };
+    }
+
+    private async Task<int> GetWindowMonthsAsync()
+    {
+        var setting = await db.AppSettings.FindAsync(WindowMonthsKey);
+        return int.TryParse(setting?.Value, out var months) && months is >= MinWindowMonths and <= MaxWindowMonths
+            ? months
+            : DefaultWindowMonths;
+    }
+
+    // Salva la finestra scelta; un valore fuori dall'intervallo viene ignorato.
+    public async Task SetWindowMonthsAsync(int months)
+    {
+        if (months is < MinWindowMonths or > MaxWindowMonths) return;
+
+        var setting = await db.AppSettings.FindAsync(WindowMonthsKey);
+        if (setting is null)
+            db.AppSettings.Add(new AppSetting { Key = WindowMonthsKey, Value = months.ToString() });
+        else
+            setting.Value = months.ToString();
+        await db.SaveChangesAsync();
     }
 
     // Salva gli ingressi confermati con la data di oggi. Il prezzo di carico lo decide il server:
