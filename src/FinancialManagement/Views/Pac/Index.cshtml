@@ -49,6 +49,13 @@
                 <dd class="text-text-muted text-xs mt-0.5">Importo diviso per il prezzo.</dd>
             </div>
             <div>
+                <dt class="font-semibold text-text-primary">Peso sul portafoglio</dt>
+                <dd class="text-text-muted text-xs mt-0.5">
+                    Quanto vale l'ETF sul totale degli ETF, ai prezzi di oggi: prima → dopo questo versamento.
+                    Cambia su tutte le righe mentre ritocchi gli importi. Non entra nella proposta.
+                </dd>
+            </div>
+            <div>
                 <dt class="font-semibold text-text-primary">Residuo</dt>
                 <dd class="text-text-muted text-xs mt-0.5">Parte del totale non ancora assegnata. Rosso = hai superato il totale.</dd>
             </div>
@@ -103,6 +110,7 @@
                     <th class="table-header text-right">Media @Model.WindowMonths m</th>
                     <th class="table-header text-right">Distanza</th>
                     <th class="table-header text-right">PMC vs Prezzo</th>
+                    <th class="table-header text-right">Peso sul portafoglio</th>
                     <th class="table-header text-center w-28">Peso %</th>
                     <th class="table-header text-right">Importo (€)</th>
                     <th class="table-header text-right">Quote</th>
@@ -112,7 +120,7 @@
                 @foreach (var item in Model.Items)
                 {
                     bool hasPrice = item.CurrentPrice > 0;
-                    <tr class="hover:bg-bg-hover transition-colors pac-row" data-id="@item.InstrumentId" data-price="@(item.CurrentPrice?.ToString("F8", inv) ?? "0")">
+                    <tr class="hover:bg-bg-hover transition-colors pac-row" data-id="@item.InstrumentId" data-price="@(item.CurrentPrice?.ToString("F8", inv) ?? "0")" data-value="@item.PositionValue.ToString("F2", inv)">
                         <td class="table-cell text-center">
                             @* Senza prezzo non si possono calcolare le quote: la riga non è selezionabile. *@
                             <input type="checkbox" class="pac-select accent-accent cursor-pointer" onchange="recalculate()"
@@ -144,6 +152,7 @@
                                 <span class="badge-neutral">—</span>
                             }
                         </td>
+                        <td class="table-cell text-right font-mono text-sm pac-portfolio-weight whitespace-nowrap">—</td>
                         <td class="table-cell text-center">
                             <input type="text" inputmode="decimal" class="pac-weight input text-center w-24 font-mono"
                                    value="@(item.Selected ? item.ProposedWeight.ToString("0.0") : "")" placeholder="0"
@@ -272,6 +281,25 @@ function updateResidual() {
     const el = document.getElementById('residual');
     el.textContent = (cents < 0 ? '-€' : '€') + formatDecimal(Math.abs(cents) / 100, 2);
     el.className = 'font-mono text-lg ' + (cents < 0 ? 'text-negative' : 'text-text-primary');
+    updatePortfolioWeights();
+}
+
+// Peso di ogni ETF sul portafoglio ETF, prima e dopo il versamento. Gli importi cambiano il totale,
+// quindi si aggiornano tutte le righe, anche quelle non selezionate.
+function updatePortfolioWeights() {
+    const rows = [...document.querySelectorAll('.pac-row')].map(row => ({
+        cell: row.querySelector('.pac-portfolio-weight'),
+        value: parseFloat(row.dataset.value) || 0,
+        amount: row.querySelector('.pac-select').checked ? toCents(row.querySelector('.pac-amount').value) / 100 : 0,
+    }));
+    const before = rows.reduce((sum, r) => sum + r.value, 0);
+    const after = before + rows.reduce((sum, r) => sum + r.amount, 0);
+    const pct = (part, total) => total > 0 ? formatDecimal(part / total * 100, 1) + '%' : '—';
+
+    rows.forEach(r => {
+        r.cell.textContent = pct(r.value, before) + ' → ' + pct(r.value + r.amount, after);
+        r.cell.classList.toggle('text-text-muted', r.value + r.amount <= 0);
+    });
 }
 
 function updateShares(row, amount) {

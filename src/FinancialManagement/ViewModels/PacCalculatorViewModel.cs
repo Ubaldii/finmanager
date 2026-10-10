@@ -16,6 +16,9 @@ public class PacItemViewModel
     public decimal PMC { get; set; }
     public decimal? PmcVsCurrentPct { get; set; }
 
+    // Valore delle quote aperte al prezzo di oggi: serve al peso sul portafoglio.
+    public decimal PositionValue { get; set; }
+
     // Media mobile sulla finestra e distanza del prezzo dalla media in deviazioni standard (negativa = sotto la media).
     public decimal? Average { get; set; }
     public decimal? Distance { get; set; }
