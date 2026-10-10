@@ -5,6 +5,9 @@ public class PacCalculatorViewModel
     public decimal TotalAmount { get; set; }
     public int WindowMonths { get; set; }
     public List<int> WindowOptions { get; set; } = [];
+
+    // Periodi selezionabili nella colonna Tendenza, nello stesso ordine di PacItemViewModel.Trends.
+    public List<string> TrendPeriods { get; set; } = [];
     public List<PacItemViewModel> Items { get; set; } = [];
 }
 
@@ -16,6 +19,9 @@ public class PacItemViewModel
     public decimal? CurrentPrice { get; set; }
     public decimal PMC { get; set; }
     public decimal? PmcVsCurrentPct { get; set; }
+
+    // Variazione % del prezzo di oggi rispetto all'inizio di ogni periodo di tendenza; null senza storico a quella data.
+    public List<decimal?> Trends { get; set; } = [];
 
     // Valore delle quote aperte al prezzo di oggi: serve al peso sul portafoglio.
     public decimal PositionValue { get; set; }
