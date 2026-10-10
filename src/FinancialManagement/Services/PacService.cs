@@ -19,6 +19,17 @@ public class PacService(AppDbContext db, PriceService priceService)
     // Chiusure minime per mese di finestra perché la media sia significativa (un mese ha circa 21 giorni di borsa).
     private const int MinClosesPerMonth = 15;
 
+    // Periodi della colonna Tendenza: due settimane è la distanza tra una tranche e l'altra.
+    private static readonly (string Label, Func<DateOnly, DateOnly> Since)[] TrendPeriods =
+    [
+        ("2 settimane", today => today.AddDays(-14)),
+        ("1 mese", today => today.AddMonths(-1)),
+        ("3 mesi", today => today.AddMonths(-3)),
+    ];
+
+    // Se l'inizio del periodo era festivo vale l'ultima chiusura precedente, al massimo una settimana prima.
+    private const int TrendLookbackDays = 7;
+
     public async Task<PacCalculatorViewModel> GetCalculatorAsync()
     {
         // Solo ETF: le azioni (es. Nvidia) e le crypto sono gestite fuori da FinManager.
@@ -31,17 +42,21 @@ public class PacService(AppDbContext db, PriceService priceService)
         var prices = await priceService.GetLatestPricesAsync(ids);
 
         var windowMonths = await GetWindowMonthsAsync();
-        var from = DateOnly.FromDateTime(DateTime.Today).AddMonths(-windowMonths);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var from = today.AddMonths(-windowMonths);
+        // Lo storico parte prima della finestra quanto basta per il periodo di tendenza più lungo.
+        var historyFrom = TrendPeriods.Select(p => p.Since(today).AddDays(-TrendLookbackDays)).Append(from).Min();
         var history = (await db.PriceHistory
-                .Where(p => ids.Contains(p.InstrumentId) && p.Date >= from)
+                .Where(p => ids.Contains(p.InstrumentId) && p.Date >= historyFrom)
                 .OrderBy(p => p.Date)
-                .Select(p => new { p.InstrumentId, p.Close })
+                .Select(p => new { p.InstrumentId, p.Date, p.Close })
                 .ToListAsync())
-            .ToLookup(p => p.InstrumentId, p => p.Close);
+            .ToLookup(p => p.InstrumentId, p => (p.Date, p.Close));
 
         var items = etfs.Select(etf =>
         {
-            var closes = history[etf.Id].ToList();
+            var series = history[etf.Id].ToList();
+            var closes = series.Where(p => p.Date >= from).Select(p => p.Close).ToList();
             // Senza un prezzo aggiornato vale l'ultima chiusura dello storico.
             decimal? price = prices[etf.Id]?.Price ?? (closes.Count > 0 ? closes[^1] : null);
             var pos = PortfolioCalculator.Calculate(etf, etf.Trades, price);
@@ -66,6 +81,14 @@ public class PacService(AppDbContext db, PriceService priceService)
             else
                 item.ScoreNote = "Prezzo sempre uguale";
 
+            // Tendenza: prezzo di oggi contro la chiusura di inizio periodo (o dell'ultimo giorno di borsa precedente).
+            item.Trends = TrendPeriods.Select(period =>
+            {
+                var since = period.Since(today);
+                var reference = series.LastOrDefault(p => p.Date <= since && p.Date >= since.AddDays(-TrendLookbackDays));
+                return price.HasValue && reference.Close > 0 ? (price.Value - reference.Close) / reference.Close * 100 : (decimal?)null;
+            }).ToList();
+
             return item;
         }).ToList();
 
@@ -78,6 +101,7 @@ public class PacService(AppDbContext db, PriceService priceService)
             TotalAmount = TrancheAmount,
             WindowMonths = windowMonths,
             WindowOptions = Enumerable.Range(MinWindowMonths, MaxWindowMonths - MinWindowMonths + 1).ToList(),
+            TrendPeriods = TrendPeriods.Select(p => p.Label).ToList(),
             // Dal più sotto la media al più sopra; in fondo quelli senza punteggio.
             Items = items.OrderBy(i => i.Distance ?? decimal.MaxValue).ThenBy(i => i.Ticker).ToList(),
         };

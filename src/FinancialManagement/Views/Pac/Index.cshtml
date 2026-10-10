@@ -29,6 +29,13 @@
                 </dd>
             </div>
             <div>
+                <dt class="font-semibold text-text-primary">Tendenza</dt>
+                <dd class="text-text-muted text-xs mt-0.5">
+                    Quanto è cambiato il prezzo dall'inizio del periodo scelto in alto (2 settimane = dall'ultima tranche).
+                    Solo un dato: non entra nella proposta.
+                </dd>
+            </div>
+            <div>
                 <dt class="font-semibold text-text-primary">PMC vs Prezzo</dt>
                 <dd class="text-text-muted text-xs mt-0.5">
                     Prezzo di oggi rispetto al tuo prezzo medio di carico.
@@ -89,6 +96,16 @@
                     }
                 </select>
             </form>
+            @* Cambia solo la colonna Tendenza, senza ricaricare la pagina. *@
+            <div class="flex-1">
+                <label for="trend-period" class="block text-xs text-text-muted mb-1.5">Periodo della tendenza</label>
+                <select id="trend-period" class="select font-mono text-lg w-48" onchange="showTrend(this.value)">
+                    @for (var p = 0; p < Model.TrendPeriods.Count; p++)
+                    {
+                        <option value="@p">@Model.TrendPeriods[p]</option>
+                    }
+                </select>
+            </div>
             <div class="text-right">
                 <p class="text-xs text-text-muted mb-1">Pesi assegnati</p>
                 <p id="weights-total" class="font-mono text-lg text-text-primary">0%</p>
@@ -108,7 +125,7 @@
     }
 
     @* Instruments table *@
-    <div class="card overflow-hidden p-0 mb-6">
+    <div class="card overflow-x-auto p-0 mb-6">
         <table class="w-full" id="pac-table">
             <thead>
                 <tr class="border-b border-bg-border">
@@ -119,9 +136,10 @@
                     <th class="table-header text-right">Prezzo</th>
                     <th class="table-header text-right">Media @Model.WindowMonths m</th>
                     <th class="table-header text-right">Distanza</th>
+                    <th class="table-header text-right">Tendenza</th>
                     <th class="table-header text-right">PMC vs Prezzo</th>
                     <th class="table-header text-right">Peso sul portafoglio</th>
-                    <th class="table-header text-center w-28">Peso %</th>
+                    <th class="table-header text-center w-24">Peso %</th>
                     <th class="table-header text-right">Importo (€)</th>
                     <th class="table-header text-right">Quote</th>
                 </tr>
@@ -138,7 +156,7 @@
                         </td>
                         <td class="table-cell">
                             <div class="font-mono font-semibold text-sm text-text-primary">@item.Ticker</div>
-                            <div class="text-xs text-text-muted truncate max-w-[160px]">@item.Name</div>
+                            <div class="text-xs text-text-muted truncate max-w-[140px]">@item.Name</div>
                         </td>
                         <td class="table-cell text-right font-mono text-sm">@(hasPrice ? Fmt(item.CurrentPrice!.Value) : "—")</td>
                         <td class="table-cell text-right font-mono text-sm">@(item.Average.HasValue ? Fmt(item.Average.Value) : "—")</td>
@@ -153,6 +171,12 @@
                             }
                         </td>
                         <td class="table-cell text-right font-mono text-sm">
+                            @for (var p = 0; p < item.Trends.Count; p++)
+                            {
+                                <span class="pac-trend @(item.Trends[p].HasValue ? "" : "text-text-muted")" data-period="@p" hidden="@(p != 0)">@(item.Trends[p].HasValue ? FmtPct(item.Trends[p]!.Value) : "—")</span>
+                            }
+                        </td>
+                        <td class="table-cell text-right font-mono text-sm">
                             @if (item.PmcVsCurrentPct.HasValue)
                             {
                                 <span class="@(item.PmcVsCurrentPct <= 0 ? "text-positive" : "text-negative") font-semibold">@FmtPct(item.PmcVsCurrentPct.Value)</span>
@@ -164,7 +188,7 @@
                         </td>
                         <td class="table-cell text-right font-mono text-sm pac-portfolio-weight whitespace-nowrap">—</td>
                         <td class="table-cell text-center">
-                            <input type="text" inputmode="decimal" class="pac-weight input text-center w-24 font-mono"
+                            <input type="text" inputmode="decimal" class="pac-weight input text-center w-20 font-mono"
                                    value="@(item.Selected ? item.ProposedWeight.ToString("0.0") : "")" placeholder="0"
                                    oninput="onWeightChange(this.closest('.pac-row'))" disabled="@(!hasPrice)" />
                         </td>
@@ -356,6 +380,20 @@ async function saveTrades() {
         showToast('Errore durante il salvataggio.', 'error');
     }
 }
+
+// Mostra la tendenza del periodo scelto e lo ricorda per la prossima volta (solo in questo browser).
+function showTrend(period) {
+    document.querySelectorAll('.pac-trend').forEach(el => el.hidden = el.dataset.period !== String(period));
+    try { localStorage.setItem('pacTrendPeriod', period); } catch { }
+}
+
+(function restoreTrend() {
+    const select = document.getElementById('trend-period');
+    let saved = null;
+    try { saved = localStorage.getItem('pacTrendPeriod'); } catch { }
+    if (saved !== null && [...select.options].some(o => o.value === saved)) select.value = saved;
+    showTrend(select.value);
+})();
 
 recalculate();
 </script>
