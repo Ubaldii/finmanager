@@ -297,13 +297,11 @@ async function saveTrades() {
     if (rows.length === 0) { showToast('Seleziona almeno uno strumento.', 'info'); return; }
     if (getResidualCents() < 0) { showToast('Gli importi superano il totale da investire.', 'error'); return; }
 
-    const trades = rows.map(row => {
-        const id = parseInt(row.dataset.id);
-        const price = parseFloat(row.dataset.price) || 0;
-        const amount = toCents(row.querySelector('.pac-amount').value) / 100;
-        const quantity = price > 0 ? amount / price : 0;
-        return { instrumentId: id, price, quantity };
-    }).filter(t => t.quantity > 0 && t.price > 0);
+    // Prezzo e quote li calcola il server dal prezzo di oggi.
+    const trades = rows.map(row => ({
+        instrumentId: parseInt(row.dataset.id),
+        amount: toCents(row.querySelector('.pac-amount').value) / 100,
+    })).filter(t => t.amount > 0);
 
     if (trades.length === 0) { showToast('Nessun importo da investire.', 'error'); return; }
 

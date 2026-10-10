@@ -77,27 +77,41 @@ public class PacService(AppDbContext db, PriceService priceService)
         };
     }
 
-    // Salva gli ingressi confermati e restituisce quanti ne ha salvati davvero.
-    public async Task<int> SaveTradesAsync(SavePacRequest request)
+    // Salva gli ingressi confermati con la data di oggi. Il prezzo di carico lo decide il server:
+    // l'ultimo prezzo scaricato, lo stesso mostrato nella proposta.
+    // Restituisce quanti ne ha salvati e i ticker saltati perché senza prezzo.
+    public async Task<(int Saved, IReadOnlyList<string> Skipped)> SaveTradesAsync(SavePacRequest request)
     {
+        var today = DateOnly.FromDateTime(DateTime.Today);
         var requested = (request.Trades ?? [])
-            .Where(t => t.InstrumentId > 0 && t.Quantity > 0 && t.Price > 0)
+            .Where(t => t.InstrumentId > 0 && t.Amount > 0)
             .ToList();
+
         var requestedIds = requested.Select(t => t.InstrumentId).ToList();
-        var etfIds = await db.Instruments
+        var etfs = await db.Instruments
             .Where(i => i.Type == InstrumentType.ETF && requestedIds.Contains(i.Id))
-            .Select(i => i.Id)
-            .ToListAsync();
+            .ToDictionaryAsync(i => i.Id, i => i.Ticker);
+        var latest = await priceService.GetLatestPricesAsync(etfs.Keys);
 
         var saved = 0;
-        foreach (var t in requested.Where(t => etfIds.Contains(t.InstrumentId)))
+        var skipped = new List<string>();
+        foreach (var t in requested.Where(t => etfs.ContainsKey(t.InstrumentId)))
         {
+            // Come nella proposta: senza un prezzo aggiornato vale l'ultima chiusura dello storico.
+            var price = latest.GetValueOrDefault(t.InstrumentId)?.Price
+                ?? (await priceService.GetCloseOnAsync(t.InstrumentId, today))?.Close;
+            if (price is not > 0)
+            {
+                skipped.Add(etfs[t.InstrumentId]);
+                continue;
+            }
+
             db.Trades.Add(new Trade
             {
                 InstrumentId = t.InstrumentId,
                 Direction = TradeDirection.Buy,
-                EntryPrice = t.Price,
-                Quantity = t.Quantity,
+                EntryPrice = price.Value,
+                Quantity = Math.Round(t.Amount / price.Value, 8),
                 EntryDate = DateTime.Today,
                 CreatedAt = DateTime.UtcNow,
                 Notes = "PAC",
@@ -106,6 +120,6 @@ public class PacService(AppDbContext db, PriceService priceService)
         }
 
         if (saved > 0) await db.SaveChangesAsync();
-        return saved;
+        return (saved, skipped);
     }
 }

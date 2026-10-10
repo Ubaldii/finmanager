@@ -33,9 +33,9 @@ public class SavePacRequest
     public List<PacTradeItem> Trades { get; set; } = [];
 }
 
+// Prezzo e quote non arrivano dalla pagina: li calcola il server dal prezzo di oggi.
 public class PacTradeItem
 {
     public int InstrumentId { get; set; }
-    public decimal Price { get; set; }
-    public decimal Quantity { get; set; }
+    public decimal Amount { get; set; }
 }
