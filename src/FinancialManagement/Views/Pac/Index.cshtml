@@ -79,6 +79,16 @@
                        class="input font-mono text-lg w-full max-w-xs"
                        oninput="recalculate()" />
             </div>
+            @* Cambiare la finestra ricarica la pagina con la nuova proposta. *@
+            <form method="post" action="/Pac/SetWindow" class="flex-1">
+                <label for="window-months" class="block text-xs text-text-muted mb-1.5">Finestra della media</label>
+                <select id="window-months" name="months" class="select font-mono text-lg w-40" onchange="this.form.submit()">
+                    @foreach (var months in Model.WindowOptions)
+                    {
+                        <option value="@months" selected="@(months == Model.WindowMonths)">@months mesi</option>
+                    }
+                </select>
+            </form>
             <div class="text-right">
                 <p class="text-xs text-text-muted mb-1">Pesi assegnati</p>
                 <p id="weights-total" class="font-mono text-lg text-text-primary">0%</p>
