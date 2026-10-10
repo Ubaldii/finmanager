@@ -50,6 +50,7 @@ public class PacService(AppDbContext db, PriceService priceService)
                 CurrentPrice = price,
                 PMC = pos.PMC,
                 PmcVsCurrentPct = price.HasValue && pos.PMC > 0 ? (price.Value - pos.PMC) / pos.PMC * 100 : null,
+                PositionValue = pos.CurrentValue,
             };
 
             if (price is null)
