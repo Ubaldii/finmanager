@@ -9,6 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/output.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/radial-menu.css" asp-append-version="true" />
+    <script src="~/js/site.js" asp-append-version="true"></script>
 </head>
 <body class="min-h-screen pb-40">
 
@@ -32,7 +33,6 @@
             { id: 'Trades',      label: 'Trade',        url: '/Trades'      },
             { id: 'Portfolio',   label: 'Portfolio',    url: '/Portfolio'   },
             { id: 'Pac',         label: 'PAC',          url: '/Pac'         },
-            { id: 'Settings',    label: 'Impostazioni', url: '/Settings'    },
         ];
         var active = sections.find(function(s){ return s.id === ctrl; }) || sections[0];
         RadialMenu.mount('#radial-menu', {

@@ -32,8 +32,6 @@
     inset 0 1px 0 rgba(255,255,255,.07);
   --rm-grad-start:         #7c3aed;
   --rm-grad-end:           #a855f7;
-  --rm-tooltip-bg:         #1a1a1a;
-  --rm-tooltip-border:     #2e2e2e;
   --rm-text:               #f0f0f0;
   --rm-size:               380px;
   --rm-fab-size:           72px;
@@ -245,24 +243,3 @@
   opacity:        1;
   pointer-events: auto;
 }
-
-/* ---- Tooltip ---- */
-.rm-tooltip {
-  position:        fixed;
-  pointer-events:  none;
-  background:      var(--rm-tooltip-bg);
-  color:           var(--rm-text);
-  font-size:       11px;
-  font-weight:     500;
-  padding:         5px 10px;
-  border-radius:   6px;
-  border:          1px solid var(--rm-tooltip-border);
-  transform:       translate(-50%, calc(-100% - 8px));
-  opacity:         0;
-  transition:      opacity .12s ease;
-  white-space:     nowrap;
-  z-index:         10000;
-  letter-spacing:  .04em;
-  box-shadow:      0 4px 16px rgba(0,0,0,.5);
-}
-.rm-tooltip.is-show { opacity: 1; }

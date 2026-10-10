@@ -3,7 +3,7 @@
  * Vanilla JS, zero dipendenze.
  *
  * RadialMenu.mount('#radial-menu', {
- *   sections:   [ { id, label, url }, ... ],  // esattamente 6
+ *   sections:   [ { id, label, url }, ... ],  // da 3 a 8
  *   activeId:   'Dashboard',
  *   fabLabel:   'DASHBOARD',
  *   onNavigate: (section) => { window.location.href = section.url; }
@@ -19,10 +19,15 @@
   const R_MID    = (R_INNER + R_OUTER) / 2;
   const R_ARC    = R_OUTER + 8;
   const GAP_DEG  = 2.5;
-  const N        = 6;
-  const SLICE_DEG = 360 / N;
-  // spicchio 0 centrato in alto (12 o'clock)
-  const START_OFFSET = -90 - SLICE_DEG / 2;
+  // Numero di spicchi: dipende dalle sezioni passate a mount()
+  let N, SLICE_DEG, START_OFFSET;
+
+  function setSliceCount(count) {
+    N = count;
+    SLICE_DEG = 360 / N;
+    // spicchio 0 centrato in alto (12 o'clock)
+    START_OFFSET = -90 - SLICE_DEG / 2;
+  }
 
   function deg2rad(d) { return d * Math.PI / 180; }
 
@@ -87,8 +92,9 @@
   function mount(target, opts) {
     const root = typeof target === 'string' ? document.querySelector(target) : target;
     if (!root) throw new Error('[RadialMenu] target non trovato: ' + target);
-    if (!opts?.sections || opts.sections.length !== 6)
-      throw new Error('[RadialMenu] servono esattamente 6 sezioni');
+    if (!opts?.sections || opts.sections.length < 3 || opts.sections.length > 8)
+      throw new Error('[RadialMenu] servono da 3 a 8 sezioni');
+    setSliceCount(opts.sections.length);
 
     const sections   = opts.sections;
     const onNavigate = typeof opts.onNavigate === 'function'
@@ -109,15 +115,6 @@
     const backdrop = document.createElement('div');
     backdrop.className = 'rm-backdrop';
     document.body.appendChild(backdrop);
-
-    /* tooltip */
-    let tip = document.querySelector('.rm-tooltip[data-rm-shared]');
-    if (!tip) {
-      tip = document.createElement('div');
-      tip.className = 'rm-tooltip';
-      tip.dataset.rmShared = '1';
-      document.body.appendChild(tip);
-    }
 
     /* --- state --- */
     let isOpen   = false;
@@ -146,7 +143,6 @@
       wheelEl.classList.remove('is-open');
       backdrop.classList.remove('is-show');
       fabEl.setAttribute('aria-expanded', 'false');
-      hideTip();
     }
 
     /* --- events --- */
@@ -169,20 +165,6 @@
       }, 100);
     });
 
-    // Tooltip on hover
-    wheelEl.addEventListener('mouseover', e => {
-      if (!isOpen) return;
-      const slice = e.target.closest('.rm-slice');
-      if (!slice) return;
-      showTip(sections[+slice.dataset.rmIdx]?.label ?? '', e);
-    });
-    wheelEl.addEventListener('mousemove', e => {
-      if (tip.classList.contains('is-show')) moveTip(e);
-    });
-    wheelEl.addEventListener('mouseout', e => {
-      if (!e.relatedTarget?.closest?.('.rm-slice')) hideTip();
-    });
-
     // Close on backdrop click
     backdrop.addEventListener('click', close);
 
@@ -190,10 +172,6 @@
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && isOpen) close();
     });
-
-    function showTip(text, e) { tip.textContent = text; tip.classList.add('is-show'); moveTip(e); }
-    function moveTip(e)       { tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; }
-    function hideTip()        { tip.classList.remove('is-show'); }
 
     // Init active state
     updateActive(activeIdx);

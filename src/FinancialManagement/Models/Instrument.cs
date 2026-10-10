@@ -16,17 +16,11 @@ public class Instrument
 
     public InstrumentType Type { get; set; }
 
-    [MaxLength(10)]
-    public string Currency { get; set; } = "EUR";
-
     [MaxLength(50)]
     public string? Exchange { get; set; }
 
     [MaxLength(20)]
     public string? ISIN { get; set; }
-
-    [MaxLength(500)]
-    public string? TradingViewUrl { get; set; }
 
     public string? Notes { get; set; }
 

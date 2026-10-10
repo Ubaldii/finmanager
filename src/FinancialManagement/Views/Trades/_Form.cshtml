@@ -36,7 +36,7 @@
                 </div>
                 <div>
                     <label id="price-label" for="Trade_EntryPrice" class="block text-xs text-text-muted mb-1.5">Prezzo acquisto *</label>
-                    <input asp-for="Trade.EntryPrice" id="entry-price" type="number" step="any" class="input font-mono" placeholder="0.00" />
+                    <input asp-for="Trade.EntryPrice" id="entry-price" type="text" inputmode="decimal" class="input font-mono" placeholder="0,00" />
                     <p id="price-hint" class="text-xs text-text-muted mt-1"></p>
                     <span asp-validation-for="Trade.EntryPrice" class="text-xs text-negative mt-1 block"></span>
                 </div>
@@ -45,12 +45,12 @@
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs text-text-muted mb-1.5">Capitale investito (€)</label>
-                    <input type="number" id="capitale" step="any" class="input font-mono" placeholder="Es. 90.00" />
+                    <input type="text" inputmode="decimal" id="capitale" class="input font-mono" placeholder="Es. 90,00" />
                     <p class="text-xs text-text-muted mt-1">Compila + prezzo → quantità calcolata auto</p>
                 </div>
                 <div>
                     <label asp-for="Trade.Quantity" class="block text-xs text-text-muted mb-1.5">Quantità *</label>
-                    <input asp-for="Trade.Quantity" id="quantity" type="number" step="any" class="input font-mono" placeholder="0.00000000" />
+                    <input asp-for="Trade.Quantity" id="quantity" type="text" inputmode="decimal" class="input font-mono" placeholder="0,00000000" />
                     <span asp-validation-for="Trade.Quantity" class="text-xs text-negative mt-1 block"></span>
                 </div>
             </div>
@@ -62,7 +62,7 @@
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label asp-for="Trade.ExitPrice" class="block text-xs text-text-muted mb-1.5">Prezzo uscita</label>
-                    <input asp-for="Trade.ExitPrice" type="number" step="any" class="input font-mono" placeholder="Vuoto = posizione aperta" />
+                    <input asp-for="Trade.ExitPrice" type="text" inputmode="decimal" class="input font-mono" placeholder="Vuoto = posizione aperta" />
                 </div>
                 <div>
                     <label asp-for="Trade.ExitDate" class="block text-xs text-text-muted mb-1.5">Data uscita</label>
@@ -72,11 +72,11 @@
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label asp-for="Trade.ExitQuantity" class="block text-xs text-text-muted mb-1.5">Quantità venduta</label>
-                    <input asp-for="Trade.ExitQuantity" type="number" step="any" class="input font-mono" placeholder="0.00000000" />
+                    <input asp-for="Trade.ExitQuantity" type="text" inputmode="decimal" class="input font-mono" placeholder="0,00000000" />
                 </div>
                 <div>
                     <label asp-for="Trade.ExitCapital" class="block text-xs text-text-muted mb-1.5">Controvalore uscita (€)</label>
-                    <input asp-for="Trade.ExitCapital" type="number" step="any" class="input font-mono" placeholder="0.00" />
+                    <input asp-for="Trade.ExitCapital" type="text" inputmode="decimal" class="input font-mono" placeholder="0,00" />
                 </div>
             </div>
         </div>
@@ -107,7 +107,7 @@
     const priceHint   = document.getElementById('price-hint');
 
     // Prezzo vuoto o scritto da noi: si può riempire con la chiusura storica. Se l'utente lo digita, non lo tocchiamo.
-    let priceFromHistory = !(parseFloat(entryPrice.value) > 0);
+    let priceFromHistory = !(parseDecimal(entryPrice.value) > 0);
 
     let lastRequest = 0;
 
@@ -122,7 +122,7 @@
         // Scarta risposte superate da un cambio successivo di strumento o data.
         if (!priceFromHistory || request !== lastRequest) return;
         if (data?.found) {
-            entryPrice.value = data.price;
+            entryPrice.value = String(data.price).replace('.', ',');
             // Per oggi JustETF può dare un valore ancora parziale della giornata.
             const isToday = dateInput.value === new Date().toLocaleDateString('sv');
             priceHint.textContent = isToday ? `Ultimo prezzo JustETF (${data.date})` : `Chiusura JustETF del ${data.date}`;
@@ -140,10 +140,10 @@
     }
 
     function calcQty() {
-        const price = parseFloat(entryPrice.value);
-        const cap   = parseFloat(capitaleIn.value);
+        const price = parseDecimal(entryPrice.value);
+        const cap   = parseDecimal(capitaleIn.value);
         if (price > 0 && cap > 0)
-            qtyInput.value = (cap / price).toFixed(8).replace(/\.?0+$/, '');
+            qtyInput.value = formatDecimal(cap / price, 8).replace(/,?0+$/, '');
     }
 
     dirSelect.addEventListener('change', updateLayout);

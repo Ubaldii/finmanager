@@ -9,7 +9,7 @@
     string PnlClass(decimal v) => v >= 0 ? "badge-positive" : "badge-negative";
 }
 
-<div class="max-w-5xl mx-auto px-6 py-8">
+<div class="max-w-screen-2xl mx-auto px-6 py-8">
     <div class="flex items-center gap-3 mb-8">
         <a href="/Instruments" class="text-text-muted hover:text-accent transition-colors text-sm">← Strumenti</a>
         <span class="text-text-muted">/</span>
@@ -23,11 +23,11 @@
             <h2 class="text-xs text-text-muted uppercase tracking-wider font-semibold mb-3">Posizione</h2>
             <div class="flex justify-between">
                 <span class="text-sm text-text-muted">PMC</span>
-                <span class="font-mono text-sm">@(position.PMC > 0 ? $"{inst.Currency} {Fmt(position.PMC)}" : "—")</span>
+                <span class="font-mono text-sm">@(position.PMC > 0 ? $"€{Fmt(position.PMC)}" : "—")</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-sm text-text-muted">Prezzo attuale</span>
-                <span class="font-mono text-sm">@(position.CurrentPrice.HasValue ? $"{inst.Currency} {Fmt(position.CurrentPrice.Value)}" : "—")</span>
+                <span class="font-mono text-sm">@(position.CurrentPrice.HasValue ? $"€{Fmt(position.CurrentPrice.Value)}" : "—")</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-sm text-text-muted">Quantità aperta</span>
@@ -56,14 +56,6 @@
         @* Info strumento *@
         <div class="card space-y-3">
             <h2 class="text-xs text-text-muted uppercase tracking-wider font-semibold mb-3">Info</h2>
-            <div class="flex justify-between">
-                <span class="text-sm text-text-muted">Tipo</span>
-                <span class="text-sm">@inst.Type</span>
-            </div>
-            <div class="flex justify-between">
-                <span class="text-sm text-text-muted">Valuta</span>
-                <span class="font-mono text-sm">@inst.Currency</span>
-            </div>
             @if (!string.IsNullOrEmpty(inst.Exchange))
             {
                 <div class="flex justify-between">
@@ -77,13 +69,6 @@
                     <span class="text-sm text-text-muted">ISIN</span>
                     <span class="font-mono text-xs">@inst.ISIN</span>
                 </div>
-            }
-            @if (!string.IsNullOrEmpty(inst.Exchange))
-            {
-                <a href="https://www.tradingview.com/symbols/@(inst.Exchange)-@(inst.Ticker)/" target="_blank"
-                   class="block text-center text-xs border border-bg-border rounded-lg py-2 text-text-muted hover:border-accent hover:text-accent transition-colors mt-3">
-                    Apri su TradingView →
-                </a>
             }
         </div>
 
