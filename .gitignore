@@ -31,3 +31,6 @@ Thumbs.db
 
 # Secrets / env
 appsettings.Development.json
+
+# Export dei movimenti della banca (dati personali)
+import/

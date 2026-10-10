@@ -20,13 +20,13 @@
         <div class="flex items-end gap-6">
             <div class="flex-1">
                 <label class="block text-xs text-text-muted mb-1.5">Importo totale da investire (€)</label>
-                <input id="total-amount" type="number" step="0.01" min="0" value="@Model.TotalAmount.ToString("0.00", inv)"
+                <input id="total-amount" type="text" inputmode="decimal" value="@Model.TotalAmount.ToString("0.00")"
                        class="input font-mono text-lg w-full max-w-xs"
                        oninput="recalculate()" />
             </div>
             <div class="text-right">
                 <p class="text-xs text-text-muted mb-1">Residuo</p>
-                <p id="residual" class="font-mono text-lg text-text-primary">€0.00</p>
+                <p id="residual" class="font-mono text-lg text-text-primary">€0,00</p>
             </div>
         </div>
     </div>
@@ -93,13 +93,13 @@
                             }
                         </td>
                         <td class="table-cell text-center">
-                            <input type="number" min="0" step="0.1" class="pac-weight input text-center w-24 font-mono"
-                                   value="@(item.Selected ? item.ProposedWeight.ToString("0.0", inv) : "")" placeholder="0"
+                            <input type="text" inputmode="decimal" class="pac-weight input text-center w-24 font-mono"
+                                   value="@(item.Selected ? item.ProposedWeight.ToString("0.0") : "")" placeholder="0"
                                    oninput="recalculate()" disabled="@(!hasPrice)" />
                         </td>
                         <td class="table-cell text-right">
-                            <input type="number" step="0.01" min="0" class="pac-amount input text-right w-24 font-mono"
-                                   oninput="onAmountChange(this)" placeholder="0.00" disabled="@(!hasPrice)" />
+                            <input type="text" inputmode="decimal" class="pac-amount input text-right w-24 font-mono"
+                                   oninput="onAmountChange(this)" placeholder="0,00" disabled="@(!hasPrice)" />
                         </td>
                         <td class="table-cell text-right font-mono text-sm pac-shares text-text-muted">—</td>
                     </tr>
@@ -117,7 +117,7 @@
 <script>
 // Tutti i conti sono in centesimi interi: quello che si vede è quello che viene salvato.
 function toCents(value) {
-    return Math.round((parseFloat(value) || 0) * 100);
+    return Math.round((parseDecimal(value) || 0) * 100);
 }
 
 function getSelected() {
@@ -125,7 +125,7 @@ function getSelected() {
 }
 
 function getWeight(row) {
-    return Math.max(0, parseFloat(row.querySelector('.pac-weight').value) || 0);
+    return Math.max(0, parseDecimal(row.querySelector('.pac-weight').value) || 0);
 }
 
 // Ripartisce il totale in proporzione ai pesi, arrotondando ogni importo al centesimo per difetto:
@@ -138,7 +138,7 @@ function recalculate() {
 
     rows.forEach((row, i) => {
         const cents = totalWeight > 0 ? Math.floor(totalCents * weights[i] / totalWeight + 1e-6) : 0;
-        row.querySelector('.pac-amount').value = cents > 0 ? (cents / 100).toFixed(2) : '';
+        row.querySelector('.pac-amount').value = cents > 0 ? formatDecimal(cents / 100, 2) : '';
         updateShares(row, cents / 100);
     });
 
@@ -166,7 +166,7 @@ function getResidualCents() {
 function updateResidual() {
     const cents = getResidualCents();
     const el = document.getElementById('residual');
-    el.textContent = (cents < 0 ? '-€' : '€') + (Math.abs(cents) / 100).toFixed(2);
+    el.textContent = (cents < 0 ? '-€' : '€') + formatDecimal(Math.abs(cents) / 100, 2);
     el.className = 'font-mono text-lg ' + (cents < 0 ? 'text-negative' : 'text-text-primary');
 }
 
@@ -175,7 +175,7 @@ function updateShares(row, amount) {
     const sharesEl = row.querySelector('.pac-shares');
     if (price > 0 && amount > 0) {
         const shares = amount / price;
-        sharesEl.textContent = shares.toFixed(8).replace(/\.?0+$/, '');
+        sharesEl.textContent = formatDecimal(shares, 8).replace(/,?0+$/, '');
         sharesEl.className = 'table-cell text-right font-mono text-sm pac-shares text-text-primary';
     } else {
         sharesEl.textContent = '—';

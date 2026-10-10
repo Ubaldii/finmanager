@@ -1,10 +1,12 @@
 using FinancialManagement.Data;
+using FinancialManagement.ModelBinding;
 using FinancialManagement.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+    options.ModelBinderProviders.Insert(0, new DecimalModelBinderProvider()));
 
 var dbPath = Path.Combine(builder.Environment.ContentRootPath, "financial.db");
 builder.Services.AddDbContext<AppDbContext>(opt =>
