@@ -13,16 +13,14 @@ public class InstrumentsController(InstrumentsService instrumentsService) : Cont
         return View(vm);
     }
 
-    [HttpGet]
-    public IActionResult Create() => View(new Instrument());
-
+    // Chiamata dal modale "Aggiungi strumento": risponde in JSON, la pagina si ricarica solo se è andata bene.
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Instrument model)
+    public async Task<IActionResult> Create(string? isin)
     {
-        if (!ModelState.IsValid) return View(model);
-        await instrumentsService.CreateAsync(model);
-        TempData["Success"] = $"Strumento {model.Ticker} aggiunto.";
-        return RedirectToAction(nameof(Index));
+        var (instrument, error) = await instrumentsService.CreateFromIsinAsync(isin);
+        if (instrument is null) return Json(new { success = false, message = error });
+        TempData["Success"] = $"Strumento {instrument.Ticker} aggiunto.";
+        return Json(new { success = true });
     }
 
     [HttpGet]

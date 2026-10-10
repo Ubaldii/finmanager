@@ -9,7 +9,7 @@
             <h1 class="page-title">Strumenti</h1>
             <p class="page-subtitle mt-1">@Model.Positions.Count strumento/i</p>
         </div>
-        <a href="/Instruments/Create" class="btn-primary">+ Aggiungi</a>
+        <button type="button" class="btn-primary" onclick="openAddModal()">+ Aggiungi</button>
     </div>
 
     @if (TempData["Success"] is string msg)
@@ -21,7 +21,7 @@
     {
         <div class="card text-center py-16">
             <p class="text-text-muted text-sm mb-4">Nessuno strumento aggiunto.</p>
-            <a href="/Instruments/Create" class="btn-primary">Aggiungi il primo strumento</a>
+            <button type="button" class="btn-primary" onclick="openAddModal()">Aggiungi il primo strumento</button>
         </div>
     }
     else
@@ -33,8 +33,7 @@
                         <th class="table-header text-left">ISIN</th>
                         <th class="table-header text-left">Nome</th>
                         <th class="table-header text-left">Ticker</th>
-                        <th class="table-header text-center">Tipo</th>
-                        <th class="table-header text-center">Chart</th>
+                        <th class="table-header text-left">Borsa</th>
                         <th class="table-header text-center">Azioni</th>
                     </tr>
                 </thead>
@@ -46,23 +45,14 @@
                             <td class="table-cell font-mono text-sm text-text-muted">
                                 @(string.IsNullOrEmpty(inst.ISIN) ? "—" : inst.ISIN)
                             </td>
-                            <td class="table-cell text-text-secondary text-sm max-w-[220px] truncate">@inst.Name</td>
+                            <td class="table-cell text-text-secondary text-sm max-w-[320px] truncate">@inst.Name</td>
                             <td class="table-cell">
                                 <a href="/Instruments/Details/@inst.Id" class="font-mono font-semibold text-text-primary hover:text-accent transition-colors">
                                     @inst.Ticker
                                 </a>
                             </td>
-                            <td class="table-cell text-center">
-                                <span class="text-xs px-2 py-0.5 rounded border @(inst.Type == InstrumentType.ETF ? "border-blue-400 text-blue-600" : "border-purple-400 text-purple-600")">
-                                    @inst.Type
-                                </span>
-                            </td>
-                            <td class="table-cell text-center">
-                                @if (!string.IsNullOrEmpty(inst.TradingViewUrl))
-                                {
-                                    <a href="@(Model.TradingViewBaseUrl + inst.TradingViewUrl)" target="_blank"
-                                       class="text-xs font-semibold text-text-muted hover:text-accent transition-colors" title="Apri su TradingView">TV</a>
-                                }
+                            <td class="table-cell font-mono text-sm text-text-muted">
+                                @(string.IsNullOrEmpty(inst.Exchange) ? "—" : inst.Exchange)
                             </td>
                             <td class="table-cell text-center">
                                 <div class="flex items-center justify-center gap-3">
@@ -80,3 +70,69 @@
         </div>
     }
 </div>
+
+@* Modale "Aggiungi strumento": basta l'ISIN, nome, ticker e borsa arrivano da JustETF. *@
+<div id="add-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onclick="if (event.target === this) closeAddModal()">
+    <form id="add-form" class="card w-full max-w-md space-y-4" onsubmit="addInstrument(event)">
+        @Html.AntiForgeryToken()
+        <h2 class="page-title">Aggiungi strumento</h2>
+        <div>
+            <label for="add-isin" class="block text-xs text-text-muted mb-1.5">ISIN</label>
+            <input id="add-isin" name="isin" class="input uppercase font-mono" placeholder="Es. IE00B4L5Y983" maxlength="12"
+                   autocomplete="off" required oninput="this.value=this.value.toUpperCase()" />
+            <p class="text-xs text-text-muted mt-1.5">Nome, ticker e borsa vengono recuperati da JustETF.</p>
+            <p id="add-error" class="hidden text-xs text-negative mt-1.5"></p>
+        </div>
+        <div class="flex items-center justify-end gap-3 pt-2">
+            <button type="button" class="btn-ghost" onclick="closeAddModal()">Annulla</button>
+            <button id="add-submit" type="submit" class="btn-primary">Aggiungi</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+const addModal = document.getElementById('add-modal');
+const addError = document.getElementById('add-error');
+const addSubmit = document.getElementById('add-submit');
+
+function openAddModal() {
+    addModal.classList.remove('hidden');
+    document.getElementById('add-isin').focus();
+}
+
+function closeAddModal() {
+    addModal.classList.add('hidden');
+    document.getElementById('add-form').reset();
+    showAddError('');
+}
+
+function showAddError(message) {
+    addError.textContent = message;
+    addError.classList.toggle('hidden', !message);
+}
+
+async function addInstrument(event) {
+    event.preventDefault();
+    showAddError('');
+    addSubmit.disabled = true;
+    addSubmit.textContent = 'Cerco su JustETF…';
+
+    try {
+        const res = await fetch('/Instruments/Create', { method: 'POST', body: new FormData(event.target) });
+        const data = await res.json();
+        if (data.success) { window.location.reload(); return; }
+        showAddError(data.message);
+    } catch {
+        showAddError('Errore durante il salvataggio.');
+    }
+
+    addSubmit.disabled = false;
+    addSubmit.textContent = 'Aggiungi';
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !addModal.classList.contains('hidden')) closeAddModal();
+});
+</script>
+}

@@ -110,15 +110,6 @@
     backdrop.className = 'rm-backdrop';
     document.body.appendChild(backdrop);
 
-    /* tooltip */
-    let tip = document.querySelector('.rm-tooltip[data-rm-shared]');
-    if (!tip) {
-      tip = document.createElement('div');
-      tip.className = 'rm-tooltip';
-      tip.dataset.rmShared = '1';
-      document.body.appendChild(tip);
-    }
-
     /* --- state --- */
     let isOpen   = false;
     let activeIdx = Math.max(0, sections.findIndex(s => s.id === opts.activeId));
@@ -146,7 +137,6 @@
       wheelEl.classList.remove('is-open');
       backdrop.classList.remove('is-show');
       fabEl.setAttribute('aria-expanded', 'false');
-      hideTip();
     }
 
     /* --- events --- */
@@ -169,20 +159,6 @@
       }, 100);
     });
 
-    // Tooltip on hover
-    wheelEl.addEventListener('mouseover', e => {
-      if (!isOpen) return;
-      const slice = e.target.closest('.rm-slice');
-      if (!slice) return;
-      showTip(sections[+slice.dataset.rmIdx]?.label ?? '', e);
-    });
-    wheelEl.addEventListener('mousemove', e => {
-      if (tip.classList.contains('is-show')) moveTip(e);
-    });
-    wheelEl.addEventListener('mouseout', e => {
-      if (!e.relatedTarget?.closest?.('.rm-slice')) hideTip();
-    });
-
     // Close on backdrop click
     backdrop.addEventListener('click', close);
 
@@ -190,10 +166,6 @@
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && isOpen) close();
     });
-
-    function showTip(text, e) { tip.textContent = text; tip.classList.add('is-show'); moveTip(e); }
-    function moveTip(e)       { tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; }
-    function hideTip()        { tip.classList.remove('is-show'); }
 
     // Init active state
     updateActive(activeIdx);

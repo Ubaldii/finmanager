@@ -1,5 +1,7 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using FinancialManagement.Data;
 using FinancialManagement.Models;
 using Microsoft.EntityFrameworkCore;
@@ -215,6 +217,25 @@ public class PriceService(AppDbContext db, HttpClient http)
         return row is null ? null : (row.Date, row.Close);
     }
 
+    // Nome, ticker e borsa di un ETF su JustETF a partire dall'ISIN. Null se JustETF non conosce l'ISIN.
+    public async Task<InstrumentInfo?> GetInstrumentInfoAsync(string isin)
+    {
+        var escaped = Uri.EscapeDataString(isin);
+
+        // La pagina del profilo ha il titolo "<nome> | <ticker> | <ISIN>"; con un ISIN sconosciuto reindirizza alla ricerca.
+        var html = await http.GetStringAsync($"https://www.justetf.com/it/etf-profile.html?isin={escaped}");
+        var title = Regex.Match(html, "<title>(.*?)</title>", RegexOptions.Singleline).Groups[1].Value;
+        var parts = WebUtility.HtmlDecode(title).Split(" | ", StringSplitOptions.TrimEntries);
+        if (parts.Length < 2 || parts[^1] != isin || parts[0].Length == 0)
+            return null;
+
+        await Task.Delay(DelayBetweenRequests);
+        var quote = await http.GetFromJsonAsync<JustEtfQuote>(
+            $"https://www.justetf.com/api/etfs/{escaped}/quote?locale=it&currency=EUR&isin={escaped}");
+
+        return new InstrumentInfo(parts[0], parts.Length >= 3 ? parts[1] : isin, quote?.QuoteTradingVenue);
+    }
+
     public async Task<Dictionary<int, PriceSnapshot?>> GetLatestPricesAsync(IEnumerable<int> instrumentIds)
     {
         var ids = instrumentIds.ToList();
@@ -230,7 +251,10 @@ public class PriceService(AppDbContext db, HttpClient http)
     private sealed record JustEtfQuote(
         [property: JsonPropertyName("latestQuote")] JustEtfValue? LatestQuote,
         [property: JsonPropertyName("dtdAmt")] JustEtfValue? DtdAmt,
-        [property: JsonPropertyName("dtdPrc")] JustEtfValue? DtdPrc);
+        [property: JsonPropertyName("dtdPrc")] JustEtfValue? DtdPrc,
+        [property: JsonPropertyName("quoteTradingVenue")] string? QuoteTradingVenue = null);
+
+    public sealed record InstrumentInfo(string Name, string Ticker, string? Exchange);
 
     private sealed record JustEtfValue([property: JsonPropertyName("raw")] decimal Raw);
 
