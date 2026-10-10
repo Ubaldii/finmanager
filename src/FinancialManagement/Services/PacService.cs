@@ -1,0 +1,111 @@
+using FinancialManagement.Data;
+using FinancialManagement.Models;
+using FinancialManagement.ViewModels;
+using Microsoft.EntityFrameworkCore;
+
+namespace FinancialManagement.Services;
+
+public class PacService(AppDbContext db, PriceService priceService)
+{
+    // Una tranche del PAC: un importo mensile in due versamenti.
+    private const decimal TrancheAmount = 200m;
+
+    // Finestra della media mobile, uguale per tutti gli ETF (diventerà un'impostazione con FM-7).
+    private const int WindowMonths = 6;
+
+    // Chiusure minime per mese di finestra perché la media sia significativa (un mese ha circa 21 giorni di borsa).
+    private const int MinClosesPerMonth = 15;
+
+    public async Task<PacCalculatorViewModel> GetCalculatorAsync()
+    {
+        // Solo ETF: le azioni (es. Nvidia) e le crypto sono gestite fuori da FinManager.
+        var etfs = await db.Instruments
+            .Where(i => i.Type == InstrumentType.ETF)
+            .Include(i => i.Trades)
+            .OrderBy(i => i.Ticker)
+            .ToListAsync();
+        var ids = etfs.Select(i => i.Id).ToList();
+        var prices = await priceService.GetLatestPricesAsync(ids);
+
+        var from = DateOnly.FromDateTime(DateTime.Today).AddMonths(-WindowMonths);
+        var history = (await db.PriceHistory
+                .Where(p => ids.Contains(p.InstrumentId) && p.Date >= from)
+                .OrderBy(p => p.Date)
+                .Select(p => new { p.InstrumentId, p.Close })
+                .ToListAsync())
+            .ToLookup(p => p.InstrumentId, p => p.Close);
+
+        var items = etfs.Select(etf =>
+        {
+            var closes = history[etf.Id].ToList();
+            // Senza un prezzo aggiornato vale l'ultima chiusura dello storico.
+            decimal? price = prices[etf.Id]?.Price ?? (closes.Count > 0 ? closes[^1] : null);
+            var pos = PortfolioCalculator.Calculate(etf, etf.Trades, price);
+
+            var item = new PacItemViewModel
+            {
+                InstrumentId = etf.Id,
+                Ticker = etf.Ticker,
+                Name = etf.Name,
+                CurrentPrice = price,
+                PMC = pos.PMC,
+                PmcVsCurrentPct = price.HasValue && pos.PMC > 0 ? (price.Value - pos.PMC) / pos.PMC * 100 : null,
+            };
+
+            if (price is null)
+                item.ScoreNote = "Prezzo mancante";
+            else if (closes.Count < WindowMonths * MinClosesPerMonth)
+                item.ScoreNote = "Storico insufficiente";
+            else if (PacScoring.Distance(closes, price.Value) is { } score)
+                (item.Average, item.Distance) = score;
+            else
+                item.ScoreNote = "Prezzo sempre uguale";
+
+            return item;
+        }).ToList();
+
+        var weights = PacScoring.Weights(items.Select(i => i.Distance).ToList());
+        for (var i = 0; i < items.Count; i++)
+            items[i].ProposedWeight = weights[i];
+
+        return new PacCalculatorViewModel
+        {
+            TotalAmount = TrancheAmount,
+            WindowMonths = WindowMonths,
+            // Dal più sotto la media al più sopra; in fondo quelli senza punteggio.
+            Items = items.OrderBy(i => i.Distance ?? decimal.MaxValue).ThenBy(i => i.Ticker).ToList(),
+        };
+    }
+
+    // Salva gli ingressi confermati e restituisce quanti ne ha salvati davvero.
+    public async Task<int> SaveTradesAsync(SavePacRequest request)
+    {
+        var requested = (request.Trades ?? [])
+            .Where(t => t.InstrumentId > 0 && t.Quantity > 0 && t.Price > 0)
+            .ToList();
+        var requestedIds = requested.Select(t => t.InstrumentId).ToList();
+        var etfIds = await db.Instruments
+            .Where(i => i.Type == InstrumentType.ETF && requestedIds.Contains(i.Id))
+            .Select(i => i.Id)
+            .ToListAsync();
+
+        var saved = 0;
+        foreach (var t in requested.Where(t => etfIds.Contains(t.InstrumentId)))
+        {
+            db.Trades.Add(new Trade
+            {
+                InstrumentId = t.InstrumentId,
+                Direction = TradeDirection.Buy,
+                EntryPrice = t.Price,
+                Quantity = t.Quantity,
+                EntryDate = DateTime.Today,
+                CreatedAt = DateTime.UtcNow,
+                Notes = "PAC",
+            });
+            saved++;
+        }
+
+        if (saved > 0) await db.SaveChangesAsync();
+        return saved;
+    }
+}
