@@ -7,7 +7,55 @@
     string FmtSigma(decimal v) => v.ToString("+0.00;-0.00") + " σ";
 }
 
-<div class="max-w-6xl mx-auto px-6 py-8">
+<div class="max-w-screen-2xl mx-auto px-6 py-8 flex items-start gap-6">
+
+    @* Legenda delle colonne *@
+    <aside class="card w-72 shrink-0 sticky top-8 hidden xl:block">
+        <h2 class="text-xs text-text-muted uppercase tracking-wider font-semibold mb-4">Legenda</h2>
+        <dl class="space-y-3 text-sm">
+            <div>
+                <dt class="font-semibold text-text-primary">Prezzo</dt>
+                <dd class="text-text-muted text-xs mt-0.5">Ultimo prezzo scaricato da JustETF.</dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-text-primary">Media @Model.WindowMonths m</dt>
+                <dd class="text-text-muted text-xs mt-0.5">Media delle chiusure degli ultimi @Model.WindowMonths mesi.</dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-text-primary">Distanza</dt>
+                <dd class="text-text-muted text-xs mt-0.5">
+                    Quanto il prezzo è lontano dalla media, in deviazioni standard (σ).
+                    <span class="text-positive font-semibold">Negativa</span> = sotto la media: è il dato che decide la proposta.
+                </dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-text-primary">PMC vs Prezzo</dt>
+                <dd class="text-text-muted text-xs mt-0.5">
+                    Prezzo di oggi rispetto al tuo prezzo medio di carico.
+                    <span class="text-positive font-semibold">Negativo</span> = costa meno di quanto l'hai pagato in media.
+                    Vuoto = non hai quote. Non entra nella proposta.
+                </dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-text-primary">Peso %</dt>
+                <dd class="text-text-muted text-xs mt-0.5">Quota del totale destinata all'ETF. Quando ne cambi uno, gli altri selezionati si adattano per restare a 100.</dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-text-primary">Importo (€)</dt>
+                <dd class="text-text-muted text-xs mt-0.5">Totale × peso, arrotondato per difetto al centesimo. Si può correggere a mano.</dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-text-primary">Quote</dt>
+                <dd class="text-text-muted text-xs mt-0.5">Importo diviso per il prezzo.</dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-text-primary">Residuo</dt>
+                <dd class="text-text-muted text-xs mt-0.5">Parte del totale non ancora assegnata. Rosso = hai superato il totale.</dd>
+            </div>
+        </dl>
+    </aside>
+
+    <div class="flex-1 min-w-0">
     <div class="mb-8">
         <h1 class="page-title">Calcolatore PAC</h1>
         <p class="page-subtitle mt-1">
@@ -23,6 +71,10 @@
                 <input id="total-amount" type="text" inputmode="decimal" value="@Model.TotalAmount.ToString("0.00")"
                        class="input font-mono text-lg w-full max-w-xs"
                        oninput="recalculate()" />
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-text-muted mb-1">Pesi assegnati</p>
+                <p id="weights-total" class="font-mono text-lg text-text-primary">0%</p>
             </div>
             <div class="text-right">
                 <p class="text-xs text-text-muted mb-1">Residuo</p>
@@ -95,7 +147,7 @@
                         <td class="table-cell text-center">
                             <input type="text" inputmode="decimal" class="pac-weight input text-center w-24 font-mono"
                                    value="@(item.Selected ? item.ProposedWeight.ToString("0.0") : "")" placeholder="0"
-                                   oninput="recalculate()" disabled="@(!hasPrice)" />
+                                   oninput="onWeightChange(this.closest('.pac-row'))" disabled="@(!hasPrice)" />
                         </td>
                         <td class="table-cell text-right">
                             <input type="text" inputmode="decimal" class="pac-amount input text-right w-24 font-mono"
@@ -110,6 +162,7 @@
 
     <div class="flex justify-end">
         <button onclick="saveTrades()" class="btn-primary px-8">Salva tutti i trade</button>
+    </div>
     </div>
 </div>
 
@@ -128,16 +181,67 @@ function getWeight(row) {
     return Math.max(0, parseDecimal(row.querySelector('.pac-weight').value) || 0);
 }
 
-// Ripartisce il totale in proporzione ai pesi, arrotondando ogni importo al centesimo per difetto:
-// i centesimi che avanzano restano nel residuo, da assegnare a mano.
-function recalculate() {
+function setWeight(row, weight) {
+    row.querySelector('.pac-weight').value = weight > 0 ? formatDecimal(weight, 2).replace(/,?0+$/, '') : '';
+}
+
+function round2(number) {
+    return Math.round(number * 100) / 100;
+}
+
+// I pesi sono percentuali del totale. Quando ne cambi uno, gli altri selezionati si adattano per restare a 100:
+// prima quelli che non hai ancora toccato, in proporzione ai loro pesi; se li hai toccati tutti, si adattano tutti gli altri.
+function onWeightChange(editedRow) {
+    const others = getSelected().filter(row => row !== editedRow);
+    if (editedRow.querySelector('.pac-select').checked && others.length > 0) {
+        editedRow.dataset.pinned = '1';
+        let free = others.filter(row => !row.dataset.pinned);
+        if (free.length === 0) {
+            others.forEach(row => delete row.dataset.pinned);
+            free = others;
+        }
+
+        const fixed = others.filter(row => row.dataset.pinned).reduce((sum, row) => sum + getWeight(row), 0);
+        const edited = Math.min(getWeight(editedRow), Math.max(0, round2(100 - fixed)));
+        const toShare = round2(100 - fixed - edited);
+        const current = free.map(getWeight);
+        const currentTotal = current.reduce((a, b) => a + b, 0);
+
+        let left = toShare;
+        free.forEach((row, i) => {
+            // L'ultimo prende quello che resta, così la somma fa esattamente 100.
+            const weight = i === free.length - 1
+                ? left
+                : round2(currentTotal > 0 ? toShare * current[i] / currentTotal : toShare / free.length);
+            setWeight(row, weight);
+            left = round2(left - weight);
+        });
+    }
+    recalculate(editedRow);
+}
+
+// Insieme i pesi non possono superare 100: la riga appena toccata viene ridotta a quello che resta dopo le altre.
+function clampWeights(editedRow) {
+    const rows = getSelected();
+    let remaining = 100;
+    for (const row of [...rows.filter(r => r !== editedRow), ...rows.filter(r => r === editedRow)]) {
+        const weight = getWeight(row);
+        if (weight > remaining) setWeight(row, remaining);
+        remaining = round2(remaining - Math.min(weight, remaining));
+    }
+    document.getElementById('weights-total').textContent = formatDecimal(100 - remaining, 2).replace(/,?0+$/, '') + '%';
+}
+
+// Ogni importo è totale × peso, arrotondato al centesimo per difetto: i centesimi che avanzano
+// e la parte di peso non assegnata restano nel residuo, da assegnare a mano.
+function recalculate(editedRow) {
+    clampWeights(editedRow);
     const totalCents = toCents(document.getElementById('total-amount').value);
     const rows = getSelected();
     const weights = rows.map(getWeight);
-    const totalWeight = weights.reduce((a, b) => a + b, 0);
 
     rows.forEach((row, i) => {
-        const cents = totalWeight > 0 ? Math.floor(totalCents * weights[i] / totalWeight + 1e-6) : 0;
+        const cents = Math.floor(totalCents * weights[i] / 100 + 1e-6);
         row.querySelector('.pac-amount').value = cents > 0 ? formatDecimal(cents / 100, 2) : '';
         updateShares(row, cents / 100);
     });
