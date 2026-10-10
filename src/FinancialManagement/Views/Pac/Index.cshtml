@@ -1,14 +1,18 @@
 @model PacCalculatorViewModel
 @{
     ViewData["Title"] = "Calcolatore PAC";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
     string Fmt(decimal v) => v.ToString("N2");
     string FmtPct(decimal v) => v.ToString("+0.00;-0.00") + "%";
+    string FmtSigma(decimal v) => v.ToString("+0.00;-0.00") + " σ";
 }
 
-<div class="max-w-5xl mx-auto px-6 py-8">
+<div class="max-w-6xl mx-auto px-6 py-8">
     <div class="mb-8">
         <h1 class="page-title">Calcolatore PAC</h1>
-        <p class="page-subtitle mt-1">Calcola la distribuzione del tuo investimento periodico</p>
+        <p class="page-subtitle mt-1">
+            Proposta a momentum inverso: più un ETF è sotto la sua media a @Model.WindowMonths mesi, più peso riceve. Pesi e importi si possono ritoccare.
+        </p>
     </div>
 
     @* Input totale *@
@@ -16,7 +20,7 @@
         <div class="flex items-end gap-6">
             <div class="flex-1">
                 <label class="block text-xs text-text-muted mb-1.5">Importo totale da investire (€)</label>
-                <input id="total-amount" type="number" step="0.01" min="0" value="400"
+                <input id="total-amount" type="number" step="0.01" min="0" value="@Model.TotalAmount.ToString("0.00", inv)"
                        class="input font-mono text-lg w-full max-w-xs"
                        oninput="recalculate()" />
             </div>
@@ -27,6 +31,13 @@
         </div>
     </div>
 
+    @if (Model.Items.Count > 0 && !Model.Items.Any(i => i.Selected))
+    {
+        <div class="card mb-6 text-sm text-text-muted">
+            Nessun ETF è sotto la propria media con uno storico sufficiente: nessuna proposta, scegli tu strumenti e pesi.
+        </div>
+    }
+
     @* Instruments table *@
     <div class="card overflow-hidden p-0 mb-6">
         <table class="w-full" id="pac-table">
@@ -36,34 +47,45 @@
                         <input type="checkbox" id="select-all" onchange="toggleAll(this)" class="accent-accent cursor-pointer" />
                     </th>
                     <th class="table-header text-left">Strumento</th>
-                    <th class="table-header text-right">PMC</th>
                     <th class="table-header text-right">Prezzo</th>
+                    <th class="table-header text-right">Media @Model.WindowMonths m</th>
+                    <th class="table-header text-right">Distanza</th>
                     <th class="table-header text-right">PMC vs Prezzo</th>
-                    <th class="table-header text-center w-20">Peso</th>
+                    <th class="table-header text-center w-28">Peso %</th>
                     <th class="table-header text-right">Importo (€)</th>
                     <th class="table-header text-right">Quote</th>
                 </tr>
             </thead>
             <tbody>
-                @for (int i = 0; i < Model.Items.Count; i++)
+                @foreach (var item in Model.Items)
                 {
-                    var item = Model.Items[i];
-                    decimal pmcVsCurrent = item.PmcVsCurrentPct;
-                    string pmcClass = pmcVsCurrent <= 0 ? "text-positive" : "text-negative";
-                    <tr class="hover:bg-bg-hover transition-colors pac-row" data-id="@item.InstrumentId" data-price="@(item.CurrentPrice?.ToString("F8", System.Globalization.CultureInfo.InvariantCulture) ?? "0")">
+                    bool hasPrice = item.CurrentPrice > 0;
+                    <tr class="hover:bg-bg-hover transition-colors pac-row" data-id="@item.InstrumentId" data-price="@(item.CurrentPrice?.ToString("F8", inv) ?? "0")">
                         <td class="table-cell text-center">
-                            <input type="checkbox" class="pac-select accent-accent cursor-pointer" onchange="recalculate()" />
+                            @* Senza prezzo non si possono calcolare le quote: la riga non è selezionabile. *@
+                            <input type="checkbox" class="pac-select accent-accent cursor-pointer" onchange="recalculate()"
+                                   checked="@item.Selected" disabled="@(!hasPrice)" />
                         </td>
                         <td class="table-cell">
                             <div class="font-mono font-semibold text-sm text-text-primary">@item.Ticker</div>
                             <div class="text-xs text-text-muted truncate max-w-[160px]">@item.Name</div>
                         </td>
-                        <td class="table-cell text-right font-mono text-sm">@(item.PMC > 0 ? Fmt(item.PMC) : "—")</td>
-                        <td class="table-cell text-right font-mono text-sm">@(item.CurrentPrice.HasValue ? Fmt(item.CurrentPrice.Value) : "—")</td>
+                        <td class="table-cell text-right font-mono text-sm">@(hasPrice ? Fmt(item.CurrentPrice!.Value) : "—")</td>
+                        <td class="table-cell text-right font-mono text-sm">@(item.Average.HasValue ? Fmt(item.Average.Value) : "—")</td>
                         <td class="table-cell text-right font-mono text-sm">
-                            @if (item.CurrentPrice.HasValue && item.PMC > 0)
+                            @if (item.Distance.HasValue)
                             {
-                                <span class="@pmcClass font-semibold">@FmtPct(pmcVsCurrent)</span>
+                                <span class="@(item.Distance < 0 ? "text-positive" : "text-text-muted") font-semibold">@FmtSigma(item.Distance.Value)</span>
+                            }
+                            else
+                            {
+                                <span class="badge-neutral">@item.ScoreNote</span>
+                            }
+                        </td>
+                        <td class="table-cell text-right font-mono text-sm">
+                            @if (item.PmcVsCurrentPct.HasValue)
+                            {
+                                <span class="@(item.PmcVsCurrentPct <= 0 ? "text-positive" : "text-negative") font-semibold">@FmtPct(item.PmcVsCurrentPct.Value)</span>
                             }
                             else
                             {
@@ -71,12 +93,13 @@
                             }
                         </td>
                         <td class="table-cell text-center">
-                            <input type="number" min="1" value="1" class="pac-weight input text-center w-16 font-mono"
-                                   oninput="recalculate()" />
+                            <input type="number" min="0" step="0.1" class="pac-weight input text-center w-24 font-mono"
+                                   value="@(item.Selected ? item.ProposedWeight.ToString("0.0", inv) : "")" placeholder="0"
+                                   oninput="recalculate()" disabled="@(!hasPrice)" />
                         </td>
                         <td class="table-cell text-right">
-                            <input type="number" step="0.01" class="pac-amount input text-right w-24 font-mono"
-                                   oninput="onAmountChange(this)" placeholder="0.00" />
+                            <input type="number" step="0.01" min="0" class="pac-amount input text-right w-24 font-mono"
+                                   oninput="onAmountChange(this)" placeholder="0.00" disabled="@(!hasPrice)" />
                         </td>
                         <td class="table-cell text-right font-mono text-sm pac-shares text-text-muted">—</td>
                     </tr>
@@ -92,54 +115,59 @@
 
 @section Scripts {
 <script>
-const instrumentData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-    Model.Items.Select(i => new { i.InstrumentId, price = i.CurrentPrice })
-));
+// Tutti i conti sono in centesimi interi: quello che si vede è quello che viene salvato.
+function toCents(value) {
+    return Math.round((parseFloat(value) || 0) * 100);
+}
 
 function getSelected() {
     return [...document.querySelectorAll('.pac-row')].filter(row => row.querySelector('.pac-select').checked);
 }
 
-function recalculate() {
-    const total = parseFloat(document.getElementById('total-amount').value) || 0;
-    const rows = getSelected();
-    if (rows.length === 0) {
-        document.getElementById('residual').textContent = '€' + total.toFixed(2);
-        return;
-    }
+function getWeight(row) {
+    return Math.max(0, parseFloat(row.querySelector('.pac-weight').value) || 0);
+}
 
-    const weights = rows.map(r => parseInt(r.querySelector('.pac-weight').value) || 1);
+// Ripartisce il totale in proporzione ai pesi, arrotondando ogni importo al centesimo per difetto:
+// i centesimi che avanzano restano nel residuo, da assegnare a mano.
+function recalculate() {
+    const totalCents = toCents(document.getElementById('total-amount').value);
+    const rows = getSelected();
+    const weights = rows.map(getWeight);
     const totalWeight = weights.reduce((a, b) => a + b, 0);
 
-    let allocated = 0;
     rows.forEach((row, i) => {
-        const amount = (weights[i] / totalWeight) * total;
-        const amountInput = row.querySelector('.pac-amount');
-        amountInput.value = amount.toFixed(2);
-        updateShares(row, amount);
-        allocated += amount;
+        const cents = totalWeight > 0 ? Math.floor(totalCents * weights[i] / totalWeight + 1e-6) : 0;
+        row.querySelector('.pac-amount').value = cents > 0 ? (cents / 100).toFixed(2) : '';
+        updateShares(row, cents / 100);
     });
 
-    // Clear unselected
     document.querySelectorAll('.pac-row').forEach(row => {
         if (!row.querySelector('.pac-select').checked) {
             row.querySelector('.pac-amount').value = '';
-            row.querySelector('.pac-shares').textContent = '—';
+            updateShares(row, 0);
         }
     });
 
-    document.getElementById('residual').textContent = '€' + (total - allocated).toFixed(2);
+    updateResidual();
 }
 
 function onAmountChange(input) {
     const row = input.closest('.pac-row');
-    const amount = parseFloat(input.value) || 0;
-    updateShares(row, amount);
+    updateShares(row, toCents(input.value) / 100);
+    updateResidual();
+}
 
-    const total = parseFloat(document.getElementById('total-amount').value) || 0;
-    const allAmounts = [...document.querySelectorAll('.pac-amount')]
-        .reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
-    document.getElementById('residual').textContent = '€' + (total - allAmounts).toFixed(2);
+function getResidualCents() {
+    const allocated = getSelected().reduce((sum, row) => sum + toCents(row.querySelector('.pac-amount').value), 0);
+    return toCents(document.getElementById('total-amount').value) - allocated;
+}
+
+function updateResidual() {
+    const cents = getResidualCents();
+    const el = document.getElementById('residual');
+    el.textContent = (cents < 0 ? '-€' : '€') + (Math.abs(cents) / 100).toFixed(2);
+    el.className = 'font-mono text-lg ' + (cents < 0 ? 'text-negative' : 'text-text-primary');
 }
 
 function updateShares(row, amount) {
@@ -156,23 +184,24 @@ function updateShares(row, amount) {
 }
 
 function toggleAll(checkbox) {
-    document.querySelectorAll('.pac-select').forEach(cb => cb.checked = checkbox.checked);
+    document.querySelectorAll('.pac-select:not(:disabled)').forEach(cb => cb.checked = checkbox.checked);
     recalculate();
 }
 
 async function saveTrades() {
     const rows = getSelected();
     if (rows.length === 0) { showToast('Seleziona almeno uno strumento.', 'info'); return; }
+    if (getResidualCents() < 0) { showToast('Gli importi superano il totale da investire.', 'error'); return; }
 
     const trades = rows.map(row => {
         const id = parseInt(row.dataset.id);
         const price = parseFloat(row.dataset.price) || 0;
-        const amount = parseFloat(row.querySelector('.pac-amount').value) || 0;
+        const amount = toCents(row.querySelector('.pac-amount').value) / 100;
         const quantity = price > 0 ? amount / price : 0;
         return { instrumentId: id, price, quantity };
     }).filter(t => t.quantity > 0 && t.price > 0);
 
-    if (trades.length === 0) { showToast('Importi o prezzi non validi.', 'error'); return; }
+    if (trades.length === 0) { showToast('Nessun importo da investire.', 'error'); return; }
 
     try {
         const res = await fetch('/Pac/SaveTrades', {

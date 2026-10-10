@@ -19,6 +19,7 @@ builder.Services.AddScoped<InstrumentsService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<PortfolioService>();
 builder.Services.AddScoped<TradesService>();
+builder.Services.AddScoped<PacService>();
 
 var app = builder.Build();
 

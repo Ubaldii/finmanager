@@ -1,10 +1,9 @@
-using FinancialManagement.Models;
-
 namespace FinancialManagement.ViewModels;
 
 public class PacCalculatorViewModel
 {
     public decimal TotalAmount { get; set; }
+    public int WindowMonths { get; set; }
     public List<PacItemViewModel> Items { get; set; } = [];
 }
 
@@ -13,16 +12,30 @@ public class PacItemViewModel
     public int InstrumentId { get; set; }
     public string Ticker { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
-    public string Currency { get; set; } = string.Empty;
-    public int Weight { get; set; } = 1;
-    public decimal AllocatedAmount { get; set; }
     public decimal? CurrentPrice { get; set; }
-    public decimal SharesToBuy => CurrentPrice.HasValue && CurrentPrice > 0
-        ? AllocatedAmount / CurrentPrice.Value
-        : 0;
     public decimal PMC { get; set; }
-    public decimal PmcVsCurrentPct => CurrentPrice.HasValue && CurrentPrice > 0
-        ? (CurrentPrice.Value - PMC) / PMC * 100
-        : 0;
-    public bool Selected { get; set; }
+    public decimal? PmcVsCurrentPct { get; set; }
+
+    // Media mobile sulla finestra e distanza del prezzo dalla media in deviazioni standard (negativa = sotto la media).
+    public decimal? Average { get; set; }
+    public decimal? Distance { get; set; }
+
+    // Null quando lo scoring è calcolabile, altrimenti il motivo (es. storico insufficiente).
+    public string? ScoreNote { get; set; }
+
+    // Peso proposto in percentuale: 0 per gli ETF sopra la media o senza punteggio.
+    public decimal ProposedWeight { get; set; }
+    public bool Selected => ProposedWeight > 0;
+}
+
+public class SavePacRequest
+{
+    public List<PacTradeItem> Trades { get; set; } = [];
+}
+
+public class PacTradeItem
+{
+    public int InstrumentId { get; set; }
+    public decimal Price { get; set; }
+    public decimal Quantity { get; set; }
 }
