@@ -1,0 +1,97 @@
+@model PacTargetsViewModel
+@{
+    ViewData["Title"] = "Obiettivi PAC";
+}
+
+<div class="max-w-3xl mx-auto px-6 py-8">
+    <div class="flex items-center gap-3 mb-2">
+        <a href="/Pac" class="text-text-muted hover:text-accent transition-colors text-sm">← PAC</a>
+        <span class="text-text-muted">/</span>
+        <h1 class="page-title">Obiettivi</h1>
+    </div>
+    <p class="page-subtitle mb-8">
+        Il peso che vuoi dare a ogni ETF sul portafoglio. La tranche del PAC va a quelli sotto il proprio obiettivo; 0 = l'ETF non riceve versamenti.
+    </p>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card text-sm text-text-muted">Nessun ETF: aggiungine uno dalla pagina Strumenti.</div>
+    }
+    else
+    {
+        @if (Model.FromPortfolio)
+        {
+            <div class="card mb-6 text-sm text-text-muted" data-test="targets-from-portfolio">
+                Non hai ancora salvato gli obiettivi: i campi partono dai pesi di oggi del portafoglio. Ritoccali e salva.
+            </div>
+        }
+
+        <form asp-action="Targets" method="post">
+            @Html.AntiForgeryToken()
+            <div class="card overflow-x-auto p-0 mb-6">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b border-bg-border">
+                            <th class="table-header text-left">Strumento</th>
+                            <th class="table-header text-right">Peso oggi</th>
+                            <th class="table-header text-right w-32"><span id="targets-label">Obiettivo %</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Items.Count; i++)
+                        {
+                            var item = Model.Items[i];
+                            <tr class="hover:bg-bg-hover transition-colors">
+                                <td class="table-cell">
+                                    <input type="hidden" name="Items[@i].InstrumentId" value="@item.InstrumentId" />
+                                    <div class="font-mono font-semibold text-sm text-text-primary">@item.Ticker</div>
+                                    <div class="text-xs text-text-muted">@item.Name</div>
+                                </td>
+                                <td class="table-cell text-right font-mono text-sm">@(item.CurrentWeight.HasValue ? item.CurrentWeight.Value.ToString("0.0") + "%" : "—")</td>
+                                <td class="table-cell text-right">
+                                    <input type="text" inputmode="decimal" name="Items[@i].TargetWeight" aria-labelledby="targets-label"
+                                           class="target-weight input text-right w-24 font-mono" placeholder="0"
+                                           value="@(item.TargetWeight > 0 ? item.TargetWeight.Value.ToString("0.##") : "")"
+                                           oninput="updateTargetsTotal()" data-test="target-weight" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="border-t border-bg-border">
+                            <td class="table-cell font-semibold text-sm" colspan="2">
+                                Somma
+                                <span id="targets-warning" class="text-xs text-text-muted font-normal ml-2" hidden>non fa 100%: il calcolo riproporziona gli obiettivi</span>
+                            </td>
+                            <td id="targets-total" class="table-cell text-right font-mono text-lg" data-test="targets-total">0%</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div class="flex items-center justify-end gap-3">
+                <a href="/Pac" class="btn-ghost">Annulla</a>
+                <button type="submit" class="btn-primary px-8">Salva obiettivi</button>
+            </div>
+        </form>
+    }
+</div>
+
+@section Scripts {
+<script>
+// Somma degli obiettivi mentre li scrivi: rossa finché non fa 100.
+function updateTargetsTotal() {
+    const totalEl = document.getElementById('targets-total');
+    if (!totalEl) return;
+
+    const total = [...document.querySelectorAll('.target-weight')]
+        .reduce((sum, input) => sum + Math.max(0, parseDecimal(input.value) || 0), 0);
+    const rounded = Math.round(total * 100) / 100;
+    totalEl.textContent = formatDecimal(rounded, 2).replace(/,?0+$/, '') + '%';
+    totalEl.classList.toggle('text-negative', rounded !== 100);
+    document.getElementById('targets-warning').hidden = rounded === 100;
+}
+
+updateTargetsTotal();
+</script>
+}

@@ -10,122 +10,109 @@ public class PacService(AppDbContext db, PriceService priceService)
     // Una tranche del PAC: un importo mensile in due versamenti.
     private const decimal TrancheAmount = 200m;
 
-    // Finestra della media mobile in mesi, uguale per tutti gli ETF: si sceglie dalla pagina PAC e resta salvata in AppSettings.
-    private const string WindowMonthsKey = "PacWindowMonths";
-    private const int DefaultWindowMonths = 6;
-    private const int MinWindowMonths = 3;
-    private const int MaxWindowMonths = 12;
-
-    // Chiusure minime per mese di finestra perché la media sia significativa (un mese ha circa 21 giorni di borsa).
-    private const int MinClosesPerMonth = 15;
-
-    // Periodi della colonna Tendenza: due settimane è la distanza tra una tranche e l'altra.
-    private static readonly (string Label, Func<DateOnly, DateOnly> Since)[] TrendPeriods =
-    [
-        ("2 settimane", today => today.AddDays(-14)),
-        ("1 mese", today => today.AddMonths(-1)),
-        ("3 mesi", today => today.AddMonths(-3)),
-    ];
-
-    // Se l'inizio del periodo era festivo vale l'ultima chiusura precedente, al massimo una settimana prima.
-    private const int TrendLookbackDays = 7;
+    private sealed record EtfPosition(Instrument Etf, decimal? Price, decimal Value);
 
     public async Task<PacCalculatorViewModel> GetCalculatorAsync()
     {
-        // Solo ETF: le azioni (es. Nvidia) e le crypto sono gestite fuori da FinManager.
-        var etfs = await db.Instruments
-            .Where(i => i.Type == InstrumentType.ETF)
-            .Include(i => i.Trades)
-            .OrderBy(i => i.Ticker)
-            .ToListAsync();
-        var ids = etfs.Select(i => i.Id).ToList();
-        var prices = await priceService.GetLatestPricesAsync(ids);
+        var positions = await GetPositionsAsync();
+        var portfolio = positions.Sum(p => p.Value);
+        var fromPortfolio = positions.All(p => p.Etf.TargetWeight is null);
 
-        var windowMonths = await GetWindowMonthsAsync();
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var from = today.AddMonths(-windowMonths);
-        // Lo storico parte prima della finestra quanto basta per il periodo di tendenza più lungo.
-        var historyFrom = TrendPeriods.Select(p => p.Since(today).AddDays(-TrendLookbackDays)).Append(from).Min();
-        var history = (await db.PriceHistory
-                .Where(p => ids.Contains(p.InstrumentId) && p.Date >= historyFrom)
-                .OrderBy(p => p.Date)
-                .Select(p => new { p.InstrumentId, p.Date, p.Close })
-                .ToListAsync())
-            .ToLookup(p => p.InstrumentId, p => (p.Date, p.Close));
+        // Senza obiettivi salvati valgono i pesi di oggi: la proposta ricalca il portafoglio.
+        var targets = positions
+            .Select(p => fromPortfolio ? (portfolio > 0 ? p.Value / portfolio * 100 : 0m) : p.Etf.TargetWeight ?? 0m)
+            .ToList();
+        var targetsTotal = targets.Sum();
 
-        var items = etfs.Select(etf =>
+        var items = positions.Select((p, i) => new PacItemViewModel
         {
-            var series = history[etf.Id].ToList();
-            var closes = series.Where(p => p.Date >= from).Select(p => p.Close).ToList();
-            // Senza un prezzo aggiornato vale l'ultima chiusura dello storico.
-            decimal? price = prices[etf.Id]?.Price ?? (closes.Count > 0 ? closes[^1] : null);
-            var pos = PortfolioCalculator.Calculate(etf, etf.Trades, price);
-
-            var item = new PacItemViewModel
-            {
-                InstrumentId = etf.Id,
-                Ticker = etf.Ticker,
-                Name = etf.Name,
-                CurrentPrice = price,
-                PMC = pos.PMC,
-                PmcVsCurrentPct = price.HasValue && pos.PMC > 0 ? (price.Value - pos.PMC) / pos.PMC * 100 : null,
-                PositionValue = pos.CurrentValue,
-            };
-
-            if (price is null)
-                item.ScoreNote = "Prezzo mancante";
-            else if (closes.Count < windowMonths * MinClosesPerMonth)
-                item.ScoreNote = "Storico insufficiente";
-            else if (PacScoring.Distance(closes, price.Value) is { } score)
-                (item.Average, item.Distance) = score;
-            else
-                item.ScoreNote = "Prezzo sempre uguale";
-
-            // Tendenza: prezzo di oggi contro la chiusura di inizio periodo (o dell'ultimo giorno di borsa precedente).
-            item.Trends = TrendPeriods.Select(period =>
-            {
-                var since = period.Since(today);
-                var reference = series.LastOrDefault(p => p.Date <= since && p.Date >= since.AddDays(-TrendLookbackDays));
-                return price.HasValue && reference.Close > 0 ? (price.Value - reference.Close) / reference.Close * 100 : (decimal?)null;
-            }).ToList();
-
-            return item;
+            InstrumentId = p.Etf.Id,
+            Ticker = p.Etf.Ticker,
+            Name = p.Etf.Name,
+            CurrentPrice = p.Price,
+            PositionValue = p.Value,
+            TargetWeight = targets[i],
+            EffectiveTarget = targetsTotal > 0 ? targets[i] / targetsTotal * 100 : 0m,
         }).ToList();
 
-        var weights = PacScoring.Weights(items.Select(i => i.Distance).ToList());
+        // Senza prezzo non si possono calcolare le quote: l'ETF resta fuori dalla proposta.
+        var weights = PacAllocation.Weights(
+            items.Select(i => i.PositionValue).ToList(),
+            items.Select(i => i.CurrentPrice > 0 ? i.EffectiveTarget / 100 : 0m).ToList(),
+            TrancheAmount);
         for (var i = 0; i < items.Count; i++)
             items[i].ProposedWeight = weights[i];
 
         return new PacCalculatorViewModel
         {
             TotalAmount = TrancheAmount,
-            WindowMonths = windowMonths,
-            WindowOptions = Enumerable.Range(MinWindowMonths, MaxWindowMonths - MinWindowMonths + 1).ToList(),
-            TrendPeriods = TrendPeriods.Select(p => p.Label).ToList(),
-            // Dal più sotto la media al più sopra; in fondo quelli senza punteggio.
-            Items = items.OrderBy(i => i.Distance ?? decimal.MaxValue).ThenBy(i => i.Ticker).ToList(),
+            TargetsTotal = targetsTotal,
+            TargetsFromPortfolio = fromPortfolio,
+            // Dal più sotto il proprio obiettivo al più sopra.
+            Items = items
+                .OrderBy(i => (portfolio > 0 ? i.PositionValue / portfolio * 100 : 0m) - i.EffectiveTarget)
+                .ThenBy(i => i.Ticker)
+                .ToList(),
         };
     }
 
-    private async Task<int> GetWindowMonthsAsync()
+    public async Task<PacTargetsViewModel> GetTargetsAsync()
     {
-        var setting = await db.AppSettings.FindAsync(WindowMonthsKey);
-        return int.TryParse(setting?.Value, out var months) && months is >= MinWindowMonths and <= MaxWindowMonths
-            ? months
-            : DefaultWindowMonths;
+        var positions = await GetPositionsAsync();
+        var portfolio = positions.Sum(p => p.Value);
+        var fromPortfolio = positions.All(p => p.Etf.TargetWeight is null);
+
+        return new PacTargetsViewModel
+        {
+            FromPortfolio = fromPortfolio,
+            Items = positions.Select(p =>
+            {
+                decimal? current = portfolio > 0 ? p.Value / portfolio * 100 : null;
+                return new PacTargetItem
+                {
+                    InstrumentId = p.Etf.Id,
+                    Ticker = p.Etf.Ticker,
+                    Name = p.Etf.Name,
+                    CurrentWeight = current,
+                    TargetWeight = fromPortfolio ? Math.Round(current ?? 0m, 1) : p.Etf.TargetWeight ?? 0m,
+                };
+            }).ToList(),
+        };
     }
 
-    // Salva la finestra scelta; un valore fuori dall'intervallo viene ignorato.
-    public async Task SetWindowMonthsAsync(int months)
+    // Salva l'obiettivo di tutti gli ETF: un campo vuoto vale 0, i valori fuori da 0-100 vengono riportati nell'intervallo.
+    public async Task SaveTargetsAsync(SavePacTargetsRequest request)
     {
-        if (months is < MinWindowMonths or > MaxWindowMonths) return;
+        var requested = (request.Items ?? [])
+            .GroupBy(t => t.InstrumentId)
+            .ToDictionary(g => g.Key, g => g.Last().TargetWeight ?? 0m);
 
-        var setting = await db.AppSettings.FindAsync(WindowMonthsKey);
-        if (setting is null)
-            db.AppSettings.Add(new AppSetting { Key = WindowMonthsKey, Value = months.ToString() });
-        else
-            setting.Value = months.ToString();
+        var etfs = await db.Instruments.Where(i => i.Type == InstrumentType.ETF).ToListAsync();
+        foreach (var etf in etfs)
+            etf.TargetWeight = Math.Round(Math.Clamp(requested.GetValueOrDefault(etf.Id), 0m, 100m), 2);
+
         await db.SaveChangesAsync();
+    }
+
+    // Solo ETF: le azioni (es. Nvidia) e le crypto sono gestite fuori da FinManager.
+    private async Task<List<EtfPosition>> GetPositionsAsync()
+    {
+        var etfs = await db.Instruments
+            .Where(i => i.Type == InstrumentType.ETF)
+            .Include(i => i.Trades)
+            .OrderBy(i => i.Ticker)
+            .ToListAsync();
+        var prices = await priceService.GetLatestPricesAsync(etfs.Select(i => i.Id));
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        var positions = new List<EtfPosition>();
+        foreach (var etf in etfs)
+        {
+            // Senza un prezzo aggiornato vale l'ultima chiusura dello storico.
+            var price = prices[etf.Id]?.Price ?? (await priceService.GetCloseOnAsync(etf.Id, today))?.Close;
+            positions.Add(new EtfPosition(etf, price, PortfolioCalculator.Calculate(etf, etf.Trades, price).CurrentValue));
+        }
+        return positions;
     }
 
     // Salva gli ingressi confermati con la data di oggi. Il prezzo di carico lo decide il server:

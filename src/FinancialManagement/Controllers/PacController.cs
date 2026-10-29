@@ -11,10 +11,15 @@ public class PacController(PacService pacService) : Controller
         return View(await pacService.GetCalculatorAsync());
     }
 
-    [HttpPost]
-    public async Task<IActionResult> SetWindow(int months)
+    public async Task<IActionResult> Targets()
     {
-        await pacService.SetWindowMonthsAsync(months);
+        return View(await pacService.GetTargetsAsync());
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Targets(SavePacTargetsRequest request)
+    {
+        await pacService.SaveTargetsAsync(request);
         return RedirectToAction(nameof(Index));
     }
 
