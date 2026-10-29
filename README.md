@@ -31,6 +31,23 @@ dotnet run
 # → http://localhost:5099
 ```
 
+## Dati
+
+Il database sta in `D:\Applicazioni\FinManager\financial.db`, fuori dal repo: lo usano sia `dotnet run`
+sia l'exe. La cartella si cambia in `appsettings.json` (`FinManager:DataFolder`).
+Per un backup copia insieme `financial.db`, `financial.db-wal` e `financial.db-shm`, ad app chiusa.
+
+## Exe
+
+```bash
+# Dalla root del repo: crea D:\Applicazioni\FinManager\FinancialManagement.exe (non serve .NET installato)
+dotnet publish src/FinancialManagement -p:PublishProfile=Exe
+```
+
+Doppio clic sull'exe: si apre una finestra console (il server) e il browser su http://localhost:5099.
+Chiudendo la console si chiude FinManager. Se è già aperto, un secondo doppio clic riapre solo il browser.
+Prima di ripubblicare chiudi l'exe, altrimenti il file è bloccato.
+
 ## Comandi utili
 
 ```bash
