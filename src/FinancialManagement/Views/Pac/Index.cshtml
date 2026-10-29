@@ -71,7 +71,7 @@
                 <label class="block text-xs text-text-muted mb-1.5">Importo totale da investire (€)</label>
                 <input id="total-amount" type="text" inputmode="decimal" value="@Model.TotalAmount.ToString("0.00")"
                        class="input font-mono text-lg w-full max-w-xs"
-                       oninput="recalculate()" />
+                       oninput="onTotalChange()" />
             </div>
             <div class="text-right">
                 <p class="text-xs text-text-muted mb-1">Pesi assegnati</p>
@@ -254,6 +254,41 @@ function recalculate(editedRow) {
     });
 
     updateResidual();
+}
+
+// Cambiare il totale rifà la proposta per il nuovo importo: pesi e spunte tornano quelli calcolati dagli obiettivi.
+// Gli importi seguono subito il totale; i pesi arrivano dal server appena smetti di scrivere.
+let proposalTimer = null;
+let proposalRequest = 0;
+
+function onTotalChange() {
+    recalculate();
+    clearTimeout(proposalTimer);
+    proposalTimer = setTimeout(loadProposal, 300);
+}
+
+async function loadProposal() {
+    const request = ++proposalRequest;
+    const amount = toCents(document.getElementById('total-amount').value) / 100;
+    try {
+        const res = await fetch('/Pac/Proposal?amount=' + amount);
+        const proposal = await res.json();
+        // Una risposta arrivata dopo un importo più recente non vale più.
+        if (request !== proposalRequest) return;
+
+        const weights = new Map(proposal.map(p => [p.instrumentId, p.proposedWeight]));
+        document.querySelectorAll('.pac-row').forEach(row => {
+            const select = row.querySelector('.pac-select');
+            if (select.disabled) return;
+            const weight = weights.get(parseInt(row.dataset.id)) || 0;
+            select.checked = weight > 0;
+            setWeight(row, weight);
+            delete row.dataset.pinned;
+        });
+        recalculate();
+    } catch {
+        showToast('Errore nel ricalcolo della proposta.', 'error');
+    }
 }
 
 function onAmountChange(input) {

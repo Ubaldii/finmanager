@@ -11,6 +11,12 @@ public class PacController(PacService pacService) : Controller
         return View(await pacService.GetCalculatorAsync());
     }
 
+    [HttpGet]
+    public async Task<IActionResult> Proposal(decimal amount)
+    {
+        return Json(await pacService.GetProposalAsync(amount));
+    }
+
     public async Task<IActionResult> Targets()
     {
         return View(await pacService.GetTargetsAsync());

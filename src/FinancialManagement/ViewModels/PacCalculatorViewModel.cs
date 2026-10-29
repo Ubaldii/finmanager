@@ -56,6 +56,13 @@ public class SavePacTargetsRequest
     public List<PacTargetItem> Items { get; set; } = [];
 }
 
+// Peso proposto per un ETF quando cambia l'importo totale in pagina.
+public class PacProposalItem
+{
+    public int InstrumentId { get; set; }
+    public decimal ProposedWeight { get; set; }
+}
+
 public class SavePacRequest
 {
     public List<PacTradeItem> Trades { get; set; } = [];
