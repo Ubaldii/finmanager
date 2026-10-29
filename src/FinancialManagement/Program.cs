@@ -13,21 +13,22 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     ContentRootPath = isDevelopment ? null : AppContext.BaseDirectory,
 });
 
-// L'indirizzo è uno solo: se FinManager è già aperto, l'exe riapre il browser invece di avviarne un secondo.
+// Un DB solo, fuori dal repo: lo usano sia l'exe sia dotnet run.
+var dataFolder = builder.Configuration["FinManager:DataFolder"]!;
+Directory.CreateDirectory(dataFolder);
+var dbPath = Path.Combine(dataFolder, "financial.db");
+
+// L'indirizzo è uno solo: se FinManager è già aperto, l'exe apre un'altra finestra invece di avviare un secondo server.
 var appUrl = new Uri(builder.Configuration["Urls"]!.Split(';')[0]);
 if (!isDevelopment && IsListening(appUrl))
 {
-    OpenBrowser(appUrl);
+    OpenWindow(appUrl, dataFolder);
     return;
 }
 
 builder.Services.AddControllersWithViews(options =>
     options.ModelBinderProviders.Insert(0, new DecimalModelBinderProvider()));
 
-// Un DB solo, fuori dal repo: lo usano sia l'exe sia dotnet run.
-var dataFolder = builder.Configuration["FinManager:DataFolder"]!;
-Directory.CreateDirectory(dataFolder);
-var dbPath = Path.Combine(dataFolder, "financial.db");
 builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseSqlite($"Data Source={dbPath}"));
 
@@ -63,8 +64,15 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Dashboard}/{action=Index}/{id?}");
 
+// L'exe non ha console: FinManager si chiude quando si chiude la sua finestra.
 if (!isDevelopment)
-    app.Lifetime.ApplicationStarted.Register(() => OpenBrowser(appUrl));
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        var window = OpenWindow(appUrl, dataFolder);
+        if (window is null) return;
+        window.EnableRaisingEvents = true;
+        window.Exited += (_, _) => app.Lifetime.StopApplication();
+    });
 
 app.Run();
 
@@ -82,5 +90,28 @@ static bool IsListening(Uri url)
     }
 }
 
-static void OpenBrowser(Uri url) =>
-    Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
+// FinManager in una finestra sua: Edge in modalità app, senza barra degli indirizzi né schede.
+// Il profilo Edge è dedicato, così il processo avviato è quello della finestra e la sua chiusura si vede.
+// Senza Edge si apre il browser predefinito e non si restituisce nessun processo da seguire.
+static Process? OpenWindow(Uri url, string dataFolder)
+{
+    var edge = new[]
+    {
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+    }
+    .Select(folder => Path.Combine(folder, "Microsoft", "Edge", "Application", "msedge.exe"))
+    .FirstOrDefault(File.Exists);
+
+    if (edge is null)
+    {
+        Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
+        return null;
+    }
+
+    var profile = Path.Combine(dataFolder, "edge-app");
+    return Process.Start(new ProcessStartInfo(edge)
+    {
+        ArgumentList = { $"--app={url}", $"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--window-size=1400,900" },
+    });
+}

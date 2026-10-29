@@ -44,8 +44,10 @@ Per un backup copia insieme `financial.db`, `financial.db-wal` e `financial.db-s
 dotnet publish src/FinancialManagement -p:PublishProfile=Exe
 ```
 
-Doppio clic sull'exe: si apre una finestra console (il server) e il browser su http://localhost:5099.
-Chiudendo la console si chiude FinManager. Se è già aperto, un secondo doppio clic riapre solo il browser.
+Doppio clic sull'exe: FinManager si apre in una finestra sua (Edge in modalità app, senza barra degli
+indirizzi né schede) e si chiude quando chiudi la finestra. Se è già aperto, un secondo doppio clic apre
+un'altra finestra sullo stesso server. Il profilo Edge dell'app sta in `D:\Applicazioni\FinManager\edge-app`.
+Senza Edge si apre il browser predefinito, e il server resta acceso finché non lo chiudi da Gestione attività.
 Prima di ripubblicare chiudi l'exe, altrimenti il file è bloccato.
 
 ## Comandi utili
