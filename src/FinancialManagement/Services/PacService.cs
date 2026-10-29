@@ -7,12 +7,21 @@ namespace FinancialManagement.Services;
 
 public class PacService(AppDbContext db, PriceService priceService)
 {
-    // Una tranche del PAC: un importo mensile in due versamenti.
+    // Una tranche del PAC: un importo mensile in due versamenti. È l'importo con cui parte la pagina.
     private const decimal TrancheAmount = 200m;
 
     private sealed record EtfPosition(Instrument Etf, decimal? Price, decimal Value);
 
-    public async Task<PacCalculatorViewModel> GetCalculatorAsync()
+    // Proposta ricalcolata per l'importo scritto in pagina: i pesi dipendono da quanto si versa.
+    public async Task<List<PacProposalItem>> GetProposalAsync(decimal amount)
+    {
+        var calculator = await GetCalculatorAsync(Math.Max(0m, amount));
+        return calculator.Items
+            .Select(i => new PacProposalItem { InstrumentId = i.InstrumentId, ProposedWeight = i.ProposedWeight })
+            .ToList();
+    }
+
+    public async Task<PacCalculatorViewModel> GetCalculatorAsync(decimal amount = TrancheAmount)
     {
         var positions = await GetPositionsAsync();
         var portfolio = positions.Sum(p => p.Value);
@@ -39,13 +48,13 @@ public class PacService(AppDbContext db, PriceService priceService)
         var weights = PacAllocation.Weights(
             items.Select(i => i.PositionValue).ToList(),
             items.Select(i => i.CurrentPrice > 0 ? i.EffectiveTarget / 100 : 0m).ToList(),
-            TrancheAmount);
+            amount);
         for (var i = 0; i < items.Count; i++)
             items[i].ProposedWeight = weights[i];
 
         return new PacCalculatorViewModel
         {
-            TotalAmount = TrancheAmount,
+            TotalAmount = amount,
             TargetsTotal = targetsTotal,
             TargetsFromPortfolio = fromPortfolio,
             // Dal più sotto il proprio obiettivo al più sopra.
