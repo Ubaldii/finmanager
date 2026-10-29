@@ -24,6 +24,9 @@ public class Instrument
 
     public string? Notes { get; set; }
 
+    // Peso obiettivo sul portafoglio ETF, in percentuale: decide come si ripartisce la tranche del PAC. Null finché non viene impostato.
+    public decimal? TargetWeight { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public ICollection<Trade> Trades { get; set; } = [];

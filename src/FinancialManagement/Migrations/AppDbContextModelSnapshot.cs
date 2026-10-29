@@ -57,6 +57,9 @@ namespace FinancialManagement.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal?>("TargetWeight")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Ticker")
                         .IsRequired()
                         .HasMaxLength(20)

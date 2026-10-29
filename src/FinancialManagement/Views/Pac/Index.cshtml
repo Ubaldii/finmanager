@@ -3,8 +3,7 @@
     ViewData["Title"] = "Calcolatore PAC";
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     string Fmt(decimal v) => v.ToString("N2");
-    string FmtPct(decimal v) => v.ToString("+0.00;-0.00") + "%";
-    string FmtSigma(decimal v) => v.ToString("+0.00;-0.00") + " σ";
+    string FmtWeight(decimal v) => v.ToString("0.#") + "%";
 }
 
 <div class="max-w-screen-2xl mx-auto px-6 py-8 flex items-start gap-6">
@@ -18,29 +17,21 @@
                 <dd class="text-text-muted text-xs mt-0.5">Ultimo prezzo scaricato da JustETF.</dd>
             </div>
             <div>
-                <dt class="font-semibold text-text-primary">Media @Model.WindowMonths m</dt>
-                <dd class="text-text-muted text-xs mt-0.5">Media delle chiusure degli ultimi @Model.WindowMonths mesi.</dd>
+                <dt class="font-semibold text-text-primary">Obiettivo</dt>
+                <dd class="text-text-muted text-xs mt-0.5">Il peso che vuoi dare all'ETF sul portafoglio. Lo scegli tu, una volta sola: è il dato che decide la proposta.</dd>
             </div>
             <div>
-                <dt class="font-semibold text-text-primary">Distanza</dt>
+                <dt class="font-semibold text-text-primary">Peso sul portafoglio</dt>
                 <dd class="text-text-muted text-xs mt-0.5">
-                    Quanto il prezzo è lontano dalla media, in deviazioni standard (σ).
-                    <span class="text-positive font-semibold">Negativa</span> = sotto la media: è il dato che decide la proposta.
+                    Quanto vale l'ETF sul totale degli ETF, ai prezzi di oggi: prima → dopo questo versamento.
+                    Cambia su tutte le righe mentre ritocchi gli importi.
                 </dd>
             </div>
             <div>
-                <dt class="font-semibold text-text-primary">Tendenza</dt>
+                <dt class="font-semibold text-text-primary">Scostamento</dt>
                 <dd class="text-text-muted text-xs mt-0.5">
-                    Quanto è cambiato il prezzo dall'inizio del periodo scelto in alto (2 settimane = dall'ultima tranche).
-                    Solo un dato: non entra nella proposta.
-                </dd>
-            </div>
-            <div>
-                <dt class="font-semibold text-text-primary">PMC vs Prezzo</dt>
-                <dd class="text-text-muted text-xs mt-0.5">
-                    Prezzo di oggi rispetto al tuo prezzo medio di carico.
-                    <span class="text-positive font-semibold">Negativo</span> = costa meno di quanto l'hai pagato in media.
-                    Vuoto = non hai quote. Non entra nella proposta.
+                    Peso sul portafoglio meno obiettivo, in punti: prima → dopo questo versamento.
+                    Negativo = l'ETF è sotto il suo obiettivo e riceve una parte della tranche.
                 </dd>
             </div>
             <div>
@@ -56,13 +47,6 @@
                 <dd class="text-text-muted text-xs mt-0.5">Importo diviso per il prezzo.</dd>
             </div>
             <div>
-                <dt class="font-semibold text-text-primary">Peso sul portafoglio</dt>
-                <dd class="text-text-muted text-xs mt-0.5">
-                    Quanto vale l'ETF sul totale degli ETF, ai prezzi di oggi: prima → dopo questo versamento.
-                    Cambia su tutte le righe mentre ritocchi gli importi. Non entra nella proposta.
-                </dd>
-            </div>
-            <div>
                 <dt class="font-semibold text-text-primary">Residuo</dt>
                 <dd class="text-text-muted text-xs mt-0.5">Parte del totale non ancora assegnata. Rosso = hai superato il totale.</dd>
             </div>
@@ -70,11 +54,14 @@
     </aside>
 
     <div class="flex-1 min-w-0">
-    <div class="mb-8">
-        <h1 class="page-title">Calcolatore PAC</h1>
-        <p class="page-subtitle mt-1">
-            Proposta a momentum inverso: più un ETF è sotto la sua media a @Model.WindowMonths mesi, più peso riceve. Pesi e importi si possono ritoccare.
-        </p>
+    <div class="mb-8 flex items-end justify-between gap-6">
+        <div>
+            <h1 class="page-title">Calcolatore PAC</h1>
+            <p class="page-subtitle mt-1">
+                La tranche va agli ETF sotto il proprio peso obiettivo, in proporzione a quanto manca. Pesi e importi si possono ritoccare.
+            </p>
+        </div>
+        <a href="/Pac/Targets" class="btn-ghost shrink-0">Modifica obiettivi</a>
     </div>
 
     @* Input totale *@
@@ -85,26 +72,6 @@
                 <input id="total-amount" type="text" inputmode="decimal" value="@Model.TotalAmount.ToString("0.00")"
                        class="input font-mono text-lg w-full max-w-xs"
                        oninput="recalculate()" />
-            </div>
-            @* Cambiare la finestra ricarica la pagina con la nuova proposta. *@
-            <form method="post" action="/Pac/SetWindow" class="flex-1">
-                <label for="window-months" class="block text-xs text-text-muted mb-1.5">Finestra della media</label>
-                <select id="window-months" name="months" class="select font-mono text-lg w-40" onchange="this.form.submit()">
-                    @foreach (var months in Model.WindowOptions)
-                    {
-                        <option value="@months" selected="@(months == Model.WindowMonths)">@months mesi</option>
-                    }
-                </select>
-            </form>
-            @* Cambia solo la colonna Tendenza, senza ricaricare la pagina. *@
-            <div class="flex-1">
-                <label for="trend-period" class="block text-xs text-text-muted mb-1.5">Periodo della tendenza</label>
-                <select id="trend-period" class="select font-mono text-lg w-48" onchange="showTrend(this.value)">
-                    @for (var p = 0; p < Model.TrendPeriods.Count; p++)
-                    {
-                        <option value="@p">@Model.TrendPeriods[p]</option>
-                    }
-                </select>
             </div>
             <div class="text-right">
                 <p class="text-xs text-text-muted mb-1">Pesi assegnati</p>
@@ -117,10 +84,18 @@
         </div>
     </div>
 
-    @if (Model.Items.Count > 0 && !Model.Items.Any(i => i.Selected))
+    @if (Model.Items.Count > 0 && Model.TargetsFromPortfolio)
     {
-        <div class="card mb-6 text-sm text-text-muted">
-            Nessun ETF è sotto la propria media con uno storico sufficiente: nessuna proposta, scegli tu strumenti e pesi.
+        <div class="card mb-6 text-sm text-text-muted" data-test="pac-targets-missing">
+            Non hai ancora impostato gli obiettivi: per ora valgono i pesi di oggi del portafoglio, quindi la proposta lo ricalca.
+            <a href="/Pac/Targets" class="text-accent hover:underline">Imposta gli obiettivi</a>.
+        </div>
+    }
+    else if (Model.Items.Count > 0 && Model.TargetsTotal != 100)
+    {
+        <div class="card mb-6 text-sm text-text-muted" data-test="pac-targets-total">
+            Gli obiettivi sommano a @FmtWeight(Model.TargetsTotal) invece che a 100%: il calcolo li riproporziona.
+            <a href="/Pac/Targets" class="text-accent hover:underline">Correggi gli obiettivi</a>.
         </div>
     }
 
@@ -134,11 +109,9 @@
                     </th>
                     <th class="table-header text-left">Strumento</th>
                     <th class="table-header text-right">Prezzo</th>
-                    <th class="table-header text-right">Media @Model.WindowMonths m</th>
-                    <th class="table-header text-right">Distanza</th>
-                    <th class="table-header text-right">Tendenza</th>
-                    <th class="table-header text-right">PMC vs Prezzo</th>
+                    <th class="table-header text-right">Obiettivo</th>
                     <th class="table-header text-right">Peso sul portafoglio</th>
+                    <th class="table-header text-right">Scostamento</th>
                     <th class="table-header text-center w-24">Peso %</th>
                     <th class="table-header text-right">Importo (€)</th>
                     <th class="table-header text-right">Quote</th>
@@ -148,7 +121,7 @@
                 @foreach (var item in Model.Items)
                 {
                     bool hasPrice = item.CurrentPrice > 0;
-                    <tr class="hover:bg-bg-hover transition-colors pac-row" data-id="@item.InstrumentId" data-price="@(item.CurrentPrice?.ToString("F8", inv) ?? "0")" data-value="@item.PositionValue.ToString("F2", inv)">
+                    <tr class="hover:bg-bg-hover transition-colors pac-row" data-id="@item.InstrumentId" data-price="@(item.CurrentPrice?.ToString("F8", inv) ?? "0")" data-value="@item.PositionValue.ToString("F2", inv)" data-target="@item.EffectiveTarget.ToString("F4", inv)">
                         <td class="table-cell text-center">
                             @* Senza prezzo non si possono calcolare le quote: la riga non è selezionabile. *@
                             <input type="checkbox" class="pac-select accent-accent cursor-pointer" onchange="recalculate()"
@@ -158,35 +131,19 @@
                             <div class="font-mono font-semibold text-sm text-text-primary">@item.Ticker</div>
                             <div class="text-xs text-text-muted truncate max-w-[140px]">@item.Name</div>
                         </td>
-                        <td class="table-cell text-right font-mono text-sm">@(hasPrice ? Fmt(item.CurrentPrice!.Value) : "—")</td>
-                        <td class="table-cell text-right font-mono text-sm">@(item.Average.HasValue ? Fmt(item.Average.Value) : "—")</td>
                         <td class="table-cell text-right font-mono text-sm">
-                            @if (item.Distance.HasValue)
+                            @if (hasPrice)
                             {
-                                <span class="@(item.Distance < 0 ? "text-positive" : "text-text-muted") font-semibold">@FmtSigma(item.Distance.Value)</span>
+                                @Fmt(item.CurrentPrice!.Value)
                             }
                             else
                             {
-                                <span class="badge-neutral">@item.ScoreNote</span>
+                                <span class="badge-neutral">Prezzo mancante</span>
                             }
                         </td>
-                        <td class="table-cell text-right font-mono text-sm">
-                            @for (var p = 0; p < item.Trends.Count; p++)
-                            {
-                                <span class="pac-trend @(item.Trends[p].HasValue ? "" : "text-text-muted")" data-period="@p" hidden="@(p != 0)">@(item.Trends[p].HasValue ? FmtPct(item.Trends[p]!.Value) : "—")</span>
-                            }
-                        </td>
-                        <td class="table-cell text-right font-mono text-sm">
-                            @if (item.PmcVsCurrentPct.HasValue)
-                            {
-                                <span class="@(item.PmcVsCurrentPct <= 0 ? "text-positive" : "text-negative") font-semibold">@FmtPct(item.PmcVsCurrentPct.Value)</span>
-                            }
-                            else
-                            {
-                                <span class="badge-neutral">—</span>
-                            }
-                        </td>
+                        <td class="table-cell text-right font-mono text-sm" data-test="pac-target">@FmtWeight(item.TargetWeight)</td>
                         <td class="table-cell text-right font-mono text-sm pac-portfolio-weight whitespace-nowrap">—</td>
+                        <td class="table-cell text-right font-mono text-sm pac-deviation whitespace-nowrap" data-test="pac-deviation">—</td>
                         <td class="table-cell text-center">
                             <input type="text" inputmode="decimal" class="pac-weight input text-center w-20 font-mono"
                                    value="@(item.Selected ? item.ProposedWeight.ToString("0.0") : "")" placeholder="0"
@@ -318,21 +275,30 @@ function updateResidual() {
     updatePortfolioWeights();
 }
 
-// Peso di ogni ETF sul portafoglio ETF, prima e dopo il versamento. Gli importi cambiano il totale,
-// quindi si aggiornano tutte le righe, anche quelle non selezionate.
+// Peso di ogni ETF sul portafoglio ETF e scostamento dall'obiettivo, prima e dopo il versamento.
+// Gli importi cambiano il totale, quindi si aggiornano tutte le righe, anche quelle non selezionate.
 function updatePortfolioWeights() {
     const rows = [...document.querySelectorAll('.pac-row')].map(row => ({
         cell: row.querySelector('.pac-portfolio-weight'),
+        deviationCell: row.querySelector('.pac-deviation'),
+        target: parseFloat(row.dataset.target) || 0,
         value: parseFloat(row.dataset.value) || 0,
         amount: row.querySelector('.pac-select').checked ? toCents(row.querySelector('.pac-amount').value) / 100 : 0,
     }));
     const before = rows.reduce((sum, r) => sum + r.value, 0);
     const after = before + rows.reduce((sum, r) => sum + r.amount, 0);
     const pct = (part, total) => total > 0 ? formatDecimal(part / total * 100, 1) + '%' : '—';
+    // Scostamento in punti percentuali, con il segno: −2,0 = due punti sotto l'obiettivo.
+    const deviation = (part, total, target) => {
+        if (total <= 0) return '—';
+        const points = Math.round((part / total * 100 - target) * 10) / 10;
+        return (points > 0 ? '+' : points < 0 ? '−' : '') + formatDecimal(Math.abs(points), 1);
+    };
 
     rows.forEach(r => {
         r.cell.textContent = pct(r.value, before) + ' → ' + pct(r.value + r.amount, after);
         r.cell.classList.toggle('text-text-muted', r.value + r.amount <= 0);
+        r.deviationCell.textContent = deviation(r.value, before, r.target) + ' → ' + deviation(r.value + r.amount, after, r.target);
     });
 }
 
@@ -380,20 +346,6 @@ async function saveTrades() {
         showToast('Errore durante il salvataggio.', 'error');
     }
 }
-
-// Mostra la tendenza del periodo scelto e lo ricorda per la prossima volta (solo in questo browser).
-function showTrend(period) {
-    document.querySelectorAll('.pac-trend').forEach(el => el.hidden = el.dataset.period !== String(period));
-    try { localStorage.setItem('pacTrendPeriod', period); } catch { }
-}
-
-(function restoreTrend() {
-    const select = document.getElementById('trend-period');
-    let saved = null;
-    try { saved = localStorage.getItem('pacTrendPeriod'); } catch { }
-    if (saved !== null && [...select.options].some(o => o.value === saved)) select.value = saved;
-    showTrend(select.value);
-})();
 
 recalculate();
 </script>
