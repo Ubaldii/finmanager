@@ -95,3 +95,6 @@
 }
 .sidebar-ready .app-sidebar { transition: transform .2s ease, visibility .2s; }
 .sidebar-ready .app-content { transition: padding-left .2s ease; }
+
+/* Con la sidebar aperta la ruota radiale non serve: compare solo a sidebar chiusa. */
+.sidebar-open #radial-menu { display: none; }

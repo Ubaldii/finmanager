@@ -89,7 +89,7 @@
     {
         <div class="card">
             <h2 class="text-sm font-semibold text-text-primary mb-4">Storico Prezzi (14 giorni)</h2>
-            <canvas id="price-chart" height="80"></canvas>
+            <canvas id="price-chart" class="block w-full h-56"></canvas>
         </div>
     }
     else
@@ -104,16 +104,19 @@
 {
     @section Scripts {
     <script>
-    const labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(history.Select(h => h.FetchedAt.ToLocalTime().ToString("dd/MM HH:mm"))));
+    const labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(history.Select(h => h.FetchedAt.ToLocalTime().ToString("dd/MM"))));
     const prices = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(history.Select(h => h.Price)));
 
     const ctx = document.getElementById('price-chart').getContext('2d');
 
     function drawChart(labels, data) {
-        const w = ctx.canvas.offsetWidth;
-        const h = ctx.canvas.offsetHeight;
-        ctx.canvas.width = w;
-        ctx.canvas.height = h;
+        // Dimensioni dal CSS, risoluzione moltiplicata per gli schermi ad alta densità.
+        const w = ctx.canvas.clientWidth;
+        const h = ctx.canvas.clientHeight;
+        const dpr = window.devicePixelRatio || 1;
+        ctx.canvas.width = w * dpr;
+        ctx.canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const pad = { t: 12, r: 12, b: 28, l: 52 };
         const cw = w - pad.l - pad.r;
@@ -134,7 +137,7 @@
             ctx.fillStyle = '#94a3b8';
             ctx.font = '10px JetBrains Mono, monospace';
             ctx.textAlign = 'right';
-            ctx.fillText(val.toFixed(2), pad.l - 6, y + 3);
+            ctx.fillText(val.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), pad.l - 6, y + 3);
         }
 
         // Line
@@ -158,7 +161,7 @@
         ctx.beginPath();
         pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
         ctx.strokeStyle = '#7c3aed';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 2;
         ctx.stroke();
 
         // X labels
