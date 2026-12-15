@@ -64,6 +64,15 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Home/Error");
 }
 
+// Numeri e date sempre all'italiana (1.234,56 €), qualunque sia la lingua del PC.
+var italian = new System.Globalization.CultureInfo("it-IT");
+app.UseRequestLocalization(new Microsoft.AspNetCore.Builder.RequestLocalizationOptions
+{
+    DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(italian),
+    SupportedCultures = [italian],
+    SupportedUICultures = [italian],
+});
+
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();

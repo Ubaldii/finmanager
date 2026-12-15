@@ -3,8 +3,8 @@
     ViewData["Title"] = "Strumenti";
 }
 
-<div class="max-w-screen-2xl mx-auto px-6 py-8">
-    <div class="flex items-center justify-between mb-8">
+<div class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-8">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
             <h1 class="page-title">Strumenti</h1>
             <p class="page-subtitle mt-1">@Model.Positions.Count strumento/i</p>
@@ -26,7 +26,7 @@
     }
     else
     {
-        <div class="card overflow-hidden p-0">
+        <div class="card overflow-x-auto p-0">
             <table class="w-full">
                 <thead>
                     <tr class="border-b border-bg-border">
@@ -56,10 +56,10 @@
                             </td>
                             <td class="table-cell text-center">
                                 <div class="flex items-center justify-center gap-3">
-                                    <a href="/Instruments/Edit/@inst.Id" class="text-xs text-text-muted hover:text-accent transition-colors">Edit</a>
+                                    <a href="/Instruments/Edit/@inst.Id" class="text-xs text-text-muted hover:text-accent transition-colors">Modifica</a>
                                     <form method="post" action="/Instruments/Delete/@inst.Id" onsubmit="return confirm('Eliminare @inst.Ticker?')">
                                         @Html.AntiForgeryToken()
-                                        <button type="submit" class="text-xs text-text-muted hover:text-negative transition-colors">Del</button>
+                                        <button type="submit" class="text-xs text-text-muted hover:text-negative transition-colors">Elimina</button>
                                     </form>
                                 </div>
                             </td>
