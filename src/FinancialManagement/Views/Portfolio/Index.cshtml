@@ -11,8 +11,8 @@
     decimal totalPnlPct = totalInvested > 0 ? totalPnl / totalInvested * 100 : 0;
 }
 
-<div class="max-w-screen-2xl mx-auto px-6 py-8">
-    <div class="flex items-center justify-between mb-8">
+<div class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-8">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
             <h1 class="page-title">Portfolio</h1>
             @if (lastUpdate.HasValue)
@@ -34,7 +34,7 @@
     @* Summary row *@
     @if (Model.Positions.Any() && totalValue > 0)
     {
-        <div class="grid grid-cols-3 gap-4 mb-8">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
             <div class="card">
                 <p class="kpi-label mb-2">Totale Investito</p>
                 <p class="kpi-value">€@Fmt(totalInvested)</p>
@@ -59,7 +59,7 @@
     }
     else
     {
-        <div class="card overflow-hidden p-0">
+        <div class="card overflow-x-auto p-0">
             <table class="w-full">
                 <thead>
                     <tr class="border-b border-bg-border">

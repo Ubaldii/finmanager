@@ -37,6 +37,19 @@ Il database sta in `%LOCALAPPDATA%\FinManager\financial.db` (su Linux/macOS `~/.
 lo usano sia `dotnet run` sia l'exe. La cartella si cambia in `appsettings.json` (`FinManager:DataFolder`).
 Per un backup copia insieme `financial.db`, `financial.db-wal` e `financial.db-shm`, ad app chiusa.
 
+## Demo
+
+Per provare l'app senza toccare i tuoi dati:
+
+```bash
+cd src/FinancialManagement
+dotnet run -- --FinManager:Demo=true
+```
+
+Usa un database a parte (`financial-demo.db`, nella stessa cartella dei dati) e al primo avvio lo riempie
+con 5 ETF reali, 2 anni di prezzi inventati e un PAC finto da 300 € al mese. Il DB vero non viene aperto.
+Per ripartire da zero cancella `financial-demo.db`. Se FinManager è già aperto, chiudilo prima: usano la stessa porta.
+
 ## Exe
 
 ```bash

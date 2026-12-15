@@ -82,3 +82,16 @@
   /* Anello viola sottile su focus per elementi non-input */
   .ring-accent { box-shadow: 0 0 0 2px rgba(124,58,237,.45); }
 }
+
+/* Sidebar a scomparsa (vedi js/sidebar.js) */
+.app-sidebar { transform: translateX(-100%); visibility: hidden; }
+.sidebar-open .app-sidebar { transform: none; visibility: visible; }
+.app-sidebar-backdrop { display: none; }
+@media (max-width: 1023.98px) {
+  .sidebar-open .app-sidebar-backdrop { display: block; }
+}
+@media (min-width: 1024px) {
+  .sidebar-open .app-content { padding-left: 15rem; }
+}
+.sidebar-ready .app-sidebar { transition: transform .2s ease, visibility .2s; }
+.sidebar-ready .app-content { transition: padding-left .2s ease; }

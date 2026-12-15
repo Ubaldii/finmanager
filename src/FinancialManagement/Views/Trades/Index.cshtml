@@ -7,11 +7,11 @@
     string FmtQty(decimal v) => v.ToString("0.########");
 }
 
-<div class="max-w-screen-2xl mx-auto px-6 py-8">
-    <div class="flex items-center justify-between mb-6">
+<div class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-8">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
             <h1 class="page-title">Trade</h1>
-            <p class="page-subtitle mt-1">@Model.Trades.Count operazion/i</p>
+            <p class="page-subtitle mt-1">@Model.Trades.Count @(Model.Trades.Count == 1 ? "operazione" : "operazioni")</p>
         </div>
         <a href="/Trades/Create" class="btn-primary">+ Nuovo Trade</a>
     </div>
@@ -22,7 +22,7 @@
     }
 
     @* Filter bar *@
-    <div class="flex items-center gap-3 mb-6">
+    <div class="flex flex-wrap items-center gap-3 mb-6">
         <div class="flex gap-1 bg-bg-surface border border-bg-border rounded-lg p-1">
             @foreach (var (label, val) in new[] { ("Tutti", "all"), ("Aperti", "open"), ("Chiusi", "closed") })
             {
@@ -61,7 +61,7 @@
     }
     else
     {
-        <div class="card overflow-hidden p-0">
+        <div class="card overflow-x-auto p-0">
             <table class="w-full">
                 <thead>
                     <tr class="border-b border-bg-border">
@@ -89,7 +89,7 @@
                             <td class="table-cell text-sm text-text-muted">@t.Instrument.Name</td>
                             <td class="table-cell text-center">
                                 <span class="text-xs px-2 py-0.5 rounded font-bold @(t.Direction == TradeDirection.Buy ? "bg-positive/15 text-positive" : "bg-negative/15 text-negative")">
-                                    @(t.Direction == TradeDirection.Buy ? "BUY" : "SELL")
+                                    @(t.Direction == TradeDirection.Buy ? "ACQUISTO" : "VENDITA")
                                 </span>
                             </td>
                             <td class="table-cell text-right font-mono text-sm">@FmtQty(t.Quantity)</td>
@@ -97,10 +97,10 @@
                             <td class="table-cell text-right font-mono text-sm">€@invested.ToString("N2")</td>
                             <td class="table-cell text-center">
                                 <div class="flex items-center justify-center gap-2">
-                                    <a href="/Trades/Edit/@t.Id" class="text-xs text-text-muted hover:text-accent transition-colors">Edit</a>
+                                    <a href="/Trades/Edit/@t.Id" class="text-xs text-text-muted hover:text-accent transition-colors">Modifica</a>
                                     <form method="post" action="/Trades/Delete/@t.Id" onsubmit="return confirm('Eliminare questo trade?')">
                                         @Html.AntiForgeryToken()
-                                        <button type="submit" class="text-xs text-text-muted hover:text-negative transition-colors">Del</button>
+                                        <button type="submit" class="text-xs text-text-muted hover:text-negative transition-colors">Elimina</button>
                                     </form>
                                 </div>
                             </td>

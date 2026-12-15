@@ -11,12 +11,78 @@
     <link rel="stylesheet" href="~/css/output.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/radial-menu.css" asp-append-version="true" />
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        // Sidebar: su schermi larghi parte aperta, salvo che l'utente l'abbia chiusa; su mobile parte chiusa.
+        (function () {
+            var saved = localStorage.getItem('fm-sidebar');
+            var wide = window.matchMedia('(min-width: 1024px)').matches;
+            if (wide && saved !== 'closed') document.documentElement.classList.add('sidebar-open');
+        })();
+    </script>
 </head>
 <body class="min-h-screen pb-40">
 
-    <div id="toast-container" class="fixed top-5 right-5 z-[200] flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-20 right-5 z-[200] flex flex-col gap-2 pointer-events-none"></div>
 
-    <main>
+    @{
+        var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Dashboard";
+        // Icone a tratto (24x24): solo il contenuto di <path d>.
+        var navItems = new[]
+        {
+            (Id: "Dashboard",   Label: "Dashboard", Url: "/Dashboard",   Icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10"),
+            (Id: "Instruments", Label: "Strumenti", Url: "/Instruments", Icon: "M4 6h16M4 12h16M4 18h10"),
+            (Id: "Trades",      Label: "Trade",     Url: "/Trades",      Icon: "M7 4v16m0 0l-3-3m3 3l3-3M17 20V4m0 0l-3 3m3-3l3 3"),
+            (Id: "Portfolio",   Label: "Portfolio", Url: "/Portfolio",   Icon: "M12 3v9h9A9 9 0 1112 3zm3-0.5A9 9 0 0121.5 9H15V2.5z"),
+            (Id: "Pac",         Label: "PAC",       Url: "/Pac",         Icon: "M4 19h16M7 16V10m5 6V6m5 10v-4"),
+        };
+        var currentLabel = navItems.FirstOrDefault(n => n.Id == currentController).Label ?? ViewData["Title"]?.ToString();
+    }
+
+    @* Barra in alto: bottone del menu, nome dell'app e sezione corrente *@
+    <header class="app-topbar fixed top-0 inset-x-0 z-[120] h-14 bg-bg-card/90 backdrop-blur border-b border-bg-border">
+        <div class="h-full px-3 sm:px-4 flex items-center gap-3">
+            <button id="sidebar-toggle" type="button"
+                    class="w-10 h-10 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-accent hover:bg-bg-surface transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                    aria-controls="sidebar" aria-expanded="false" aria-label="Apri o chiudi il menu">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+            </button>
+            <a href="/Dashboard" class="flex items-center gap-2 font-bold text-text-primary tracking-tight">
+                <img src="~/favicon.ico" alt="" class="w-6 h-6" />
+                FinManager
+            </a>
+            @if (!string.IsNullOrEmpty(currentLabel))
+            {
+                <span class="hidden sm:inline text-text-muted">/</span>
+                <span class="hidden sm:inline text-sm text-text-secondary">@currentLabel</span>
+            }
+        </div>
+    </header>
+
+    @* Sidebar: aperta di default su schermi larghi, a scomparsa su mobile *@
+    <aside id="sidebar" class="app-sidebar fixed top-14 bottom-0 left-0 z-[110] w-60 bg-bg-card border-r border-bg-border" aria-label="Navigazione principale">
+        <nav class="p-3">
+            <ul class="space-y-1">
+                @foreach (var item in navItems)
+                {
+                    var isActive = item.Id == currentController;
+                    <li>
+                        <a href="@item.Url" aria-current="@(isActive ? "page" : null)"
+                           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors @(isActive ? "bg-accent/10 text-accent font-semibold" : "text-text-secondary hover:text-text-primary hover:bg-bg-surface")">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="@item.Icon" />
+                            </svg>
+                            @item.Label
+                        </a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    </aside>
+    <div id="sidebar-backdrop" class="app-sidebar-backdrop fixed inset-0 top-14 z-[105] bg-text-primary/30"></div>
+
+    <main class="app-content pt-14">
         @RenderBody()
     </main>
 
@@ -25,6 +91,7 @@
 
     <script src="~/js/radial-menu.js" asp-append-version="true"></script>
     <script src="~/js/toast.js" asp-append-version="true"></script>
+    <script src="~/js/sidebar.js" asp-append-version="true"></script>
     <script>
     (function () {
         var ctrl = '@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "Dashboard")';
