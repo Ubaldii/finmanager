@@ -19,7 +19,9 @@ var dataFolder = builder.Configuration["FinManager:DataFolder"];
 if (string.IsNullOrWhiteSpace(dataFolder))
     dataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinManager");
 Directory.CreateDirectory(dataFolder);
-var dbPath = Path.Combine(dataFolder, "financial.db");
+// Modalità demo (FinManager:Demo=true): DB separato con dati finti, quello vero non viene mai aperto.
+var isDemo = builder.Configuration.GetValue<bool>("FinManager:Demo");
+var dbPath = Path.Combine(dataFolder, isDemo ? "financial-demo.db" : "financial.db");
 
 // L'indirizzo è uno solo: se FinManager è già aperto, l'exe apre un'altra finestra invece di avviare un secondo server.
 var appUrl = new Uri(builder.Configuration["Urls"]!.Split(';')[0]);
@@ -45,6 +47,7 @@ builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<PortfolioService>();
 builder.Services.AddScoped<TradesService>();
 builder.Services.AddScoped<PacService>();
+builder.Services.AddScoped<DemoDataService>();
 
 var app = builder.Build();
 
@@ -52,6 +55,8 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
+    if (isDemo)
+        await scope.ServiceProvider.GetRequiredService<DemoDataService>().SeedIfEmptyAsync();
 }
 
 if (!app.Environment.IsDevelopment())
