@@ -14,7 +14,10 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 });
 
 // Un DB solo, fuori dal repo: lo usano sia l'exe sia dotnet run.
-var dataFolder = builder.Configuration["FinManager:DataFolder"]!;
+// Se FinManager:DataFolder è vuoto, i dati stanno nella cartella dati dell'utente (es. %LOCALAPPDATA%\FinManager).
+var dataFolder = builder.Configuration["FinManager:DataFolder"];
+if (string.IsNullOrWhiteSpace(dataFolder))
+    dataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinManager");
 Directory.CreateDirectory(dataFolder);
 var dbPath = Path.Combine(dataFolder, "financial.db");
 
