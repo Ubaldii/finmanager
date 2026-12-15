@@ -33,20 +33,20 @@ dotnet run
 
 ## Dati
 
-Il database sta in `D:\Applicazioni\FinManager\financial.db`, fuori dal repo: lo usano sia `dotnet run`
-sia l'exe. La cartella si cambia in `appsettings.json` (`FinManager:DataFolder`).
+Il database sta in `%LOCALAPPDATA%\FinManager\financial.db` (su Linux/macOS `~/.local/share/FinManager`), fuori dal repo:
+lo usano sia `dotnet run` sia l'exe. La cartella si cambia in `appsettings.json` (`FinManager:DataFolder`).
 Per un backup copia insieme `financial.db`, `financial.db-wal` e `financial.db-shm`, ad app chiusa.
 
 ## Exe
 
 ```bash
-# Dalla root del repo: crea D:\Applicazioni\FinManager\FinancialManagement.exe (non serve .NET installato)
+# Dalla root del repo: crea publish/FinancialManagement.exe (non serve .NET installato)
 dotnet publish src/FinancialManagement -p:PublishProfile=Exe
 ```
 
 Doppio clic sull'exe: FinManager si apre in una finestra sua (Edge in modalità app, senza barra degli
 indirizzi né schede) e si chiude quando chiudi la finestra. Se è già aperto, un secondo doppio clic apre
-un'altra finestra sullo stesso server. Il profilo Edge dell'app sta in `D:\Applicazioni\FinManager\edge-app`.
+un'altra finestra sullo stesso server. Il profilo Edge dell'app sta nella cartella dei dati, in `edge-app`.
 Senza Edge si apre il browser predefinito, e il server resta acceso finché non lo chiudi da Gestione attività.
 Prima di ripubblicare chiudi l'exe, altrimenti il file è bloccato.
 
