@@ -14,10 +14,44 @@ namespace FinancialManagement.Services;
 // Un trade importato porta in Note "IMP <id>", così un secondo import dello stesso file non lo duplica.
 // I trade inseriti a mano (o salvati dal calcolatore PAC) non hanno l'id e spesso hanno quote e prezzi stimati:
 // per non duplicarli, le righe fino all'ultimo trade già nell'app per quello strumento si saltano.
-public class TradeImportService(AppDbContext db)
+public class TradeImportService(AppDbContext db, ImportFolder? folder = null)
 {
     public const string NotePrefix = "IMP ";
     private const decimal QuantityTolerance = 0.000001m;
+
+    // Pagina iniziale: i CSV trovati nella cartella di import.
+    public TradeImportViewModel Start() => WithFolder(new TradeImportViewModel());
+
+    // Anteprima di un file della cartella di import: dopo la conferma può essere cancellato.
+    public async Task<TradeImportViewModel> PreviewFromFolderAsync(string? name)
+    {
+        var full = folder?.Resolve(name);
+        if (full is null)
+            return WithFolder(new TradeImportViewModel { Error = "File non trovato nella cartella di import." });
+
+        TradeImportViewModel vm;
+        await using (var stream = File.OpenRead(full))
+            vm = await PreviewAsync(stream, name);
+        vm.SourceFile = name;
+        // Se mancano strumenti, il file serve ancora per importare quelle righe dopo averli aggiunti.
+        vm.DeleteAfterImport = vm.Error is null && vm.CountOf(ImportRowStatus.UnknownInstrument) == 0;
+        return vm;
+    }
+
+    // Conferma: salva i trade e, solo se il salvataggio è riuscito e l'utente lo vuole, cancella il file.
+    public async Task<TradeImportResult> ConfirmAsync(TradeImportConfirmRequest request)
+    {
+        var (added, feesUpdated) = await ImportAsync(request.Rows);
+        var deleted = request.DeleteFile && request.SourceFile is not null && folder is not null && folder.Delete(request.SourceFile);
+        return new TradeImportResult(added, feesUpdated, deleted ? request.SourceFile : null);
+    }
+
+    private TradeImportViewModel WithFolder(TradeImportViewModel vm)
+    {
+        vm.ImportFolder = folder?.Path;
+        vm.FolderFiles = folder?.ListCsvFiles() ?? [];
+        return vm;
+    }
 
     public async Task<TradeImportViewModel> PreviewAsync(Stream csv, string? fileName)
     {
@@ -28,15 +62,15 @@ public class TradeImportService(AppDbContext db)
         }
         catch (FormatException ex)
         {
-            return new TradeImportViewModel { FileName = fileName, Error = ex.Message };
+            return WithFolder(new TradeImportViewModel { FileName = fileName, Error = ex.Message });
         }
 
         await ClassifyAsync(rows);
-        return new TradeImportViewModel
+        return WithFolder(new TradeImportViewModel
         {
             FileName = fileName,
             Rows = rows.OrderByDescending(r => r.Date).ThenBy(r => r.Isin).ToList(),
-        };
+        });
     }
 
     // Salva solo le righe che, ricontrollate adesso, sono ancora nuove: il form dell'anteprima non è fidato.

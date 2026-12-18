@@ -27,6 +27,13 @@ public class TradeImportViewModel
     public string? FileName { get; set; }
     public string? Error { get; set; }
 
+    // Cartella di import e i CSV che contiene.
+    public string? ImportFolder { get; set; }
+    public IReadOnlyList<FinancialManagement.Services.ImportFile> FolderFiles { get; set; } = [];
+    // File della cartella mostrato in anteprima (null se caricato con "Sfoglia") e proposta di cancellarlo dopo l'import.
+    public string? SourceFile { get; set; }
+    public bool DeleteAfterImport { get; set; }
+
     // Righe che la conferma salva: trade nuovi e commissioni da aggiungere a trade già presenti.
     public IEnumerable<TradeImportRow> RowsToSave => Rows.Where(r => r.Status is ImportRowStatus.New or ImportRowStatus.FeeUpdate);
     public int CountOf(ImportRowStatus status) => Rows.Count(r => r.Status == status);
@@ -36,4 +43,8 @@ public class TradeImportViewModel
 public class TradeImportConfirmRequest
 {
     public List<TradeImportRow> Rows { get; set; } = [];
+    public string? SourceFile { get; set; }
+    public bool DeleteFile { get; set; }
 }
+
+public record TradeImportResult(int Added, int FeesUpdated, string? DeletedFile);

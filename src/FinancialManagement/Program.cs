@@ -53,6 +53,7 @@ builder.Services.AddScoped<TradesService>();
 builder.Services.AddScoped<PacService>();
 builder.Services.AddScoped<DemoDataService>();
 builder.Services.AddScoped<DbBackupService>();
+builder.Services.AddSingleton(new ImportFolder(ImportFolder.ResolvePath(builder.Configuration["FinManager:ImportFolder"])));
 builder.Services.AddScoped<TradeImportService>();
 
 var app = builder.Build();

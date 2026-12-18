@@ -28,14 +28,46 @@
         </div>
     </div>
 
+    <div class="card mb-6">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-text-primary">CSV nella cartella di import</h2>
+            <span class="text-xs text-text-muted font-mono">@Model.ImportFolder</span>
+        </div>
+        @if (Model.FolderFiles.Count == 0)
+        {
+            <p class="text-sm text-text-muted">Nessun file CSV qui. Scarica l'export del broker in questa cartella, oppure scegli il file qui sotto.</p>
+        }
+        else
+        {
+            <ul class="divide-y divide-bg-border">
+                @foreach (var f in Model.FolderFiles)
+                {
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-2">
+                        <div>
+                            <span class="font-mono text-sm @(f.Name == Model.SourceFile ? "text-accent font-semibold" : "text-text-primary")">@f.Name</span>
+                            <span class="text-xs text-text-muted ml-2">@f.Modified.ToString("dd/MM/yyyy HH:mm") · @(Math.Max(1, (int)Math.Ceiling(f.Size / 1024.0))) KB</span>
+                        </div>
+                        <form method="post" action="/Trades/ImportFromFolder">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="name" value="@f.Name" />
+                            <button type="submit" class="btn-ghost text-sm">Anteprima</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+        <p class="text-xs text-text-muted mt-3">Dopo un import riuscito il file scelto da qui viene cancellato, così i dati personali dell'export non restano sul disco.</p>
+    </div>
+
     <form method="post" action="/Trades/Import" enctype="multipart/form-data" class="card flex flex-wrap items-center gap-3 mb-6">
         @Html.AntiForgeryToken()
+        <span class="text-sm text-text-muted">Oppure scegli un file:</span>
         <input type="file" name="file" accept=".csv,text/csv" required
                class="text-sm text-text-secondary file:mr-3 file:btn-ghost file:cursor-pointer" />
-        <button type="submit" class="btn-primary">Mostra anteprima</button>
-        @if (Model.FileName is not null)
+        <button type="submit" class="btn-ghost">Mostra anteprima</button>
+        @if (Model.FileName is not null && Model.SourceFile is null)
         {
-            <span class="text-xs text-text-muted">File: @Model.FileName</span>
+            <span class="text-xs text-text-muted">File: @Model.FileName (non viene cancellato: il browser non dice all'app dove si trova)</span>
         }
     </form>
 
@@ -138,9 +170,21 @@
                 <input type="hidden" name="Rows[@i].Fee" value="@r.Fee.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
             }
 
-            <div class="flex justify-end">
-                <button type="submit" class="btn-primary" @(toSave.Count == 0 ? "disabled" : null)>
-                    @(feeCount == 0 ? $"Importa {newCount} trade"
+            @if (Model.SourceFile is not null)
+            {
+                <input type="hidden" name="SourceFile" value="@Model.SourceFile" />
+            }
+            <div class="flex flex-wrap items-center justify-end gap-4">
+                @if (Model.SourceFile is not null)
+                {
+                    <label class="flex items-center gap-2 text-sm text-text-secondary">
+                        <input type="checkbox" name="DeleteFile" value="true" @(Model.DeleteAfterImport ? "checked" : null) />
+                        Cancella @Model.SourceFile dopo l'import
+                    </label>
+                }
+                <button type="submit" class="btn-primary" @(toSave.Count == 0 && Model.SourceFile is null ? "disabled" : null)>
+                    @(toSave.Count == 0 ? "Conferma"
+                      : feeCount == 0 ? $"Importa {newCount} trade"
                       : newCount == 0 ? $"Aggiungi commissioni a {feeCount} trade"
                       : $"Importa {newCount} trade e aggiungi commissioni a {feeCount}")
                 </button>

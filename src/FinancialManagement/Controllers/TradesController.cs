@@ -76,7 +76,7 @@ public class TradesController(TradesService tradesService, TradeImportService im
     }
 
     [HttpGet]
-    public IActionResult Import() => View(new TradeImportViewModel());
+    public IActionResult Import() => View(importService.Start());
 
     // Anteprima: legge il CSV e mostra cosa verrebbe importato, senza salvare niente.
     [HttpPost, ValidateAntiForgeryToken]
@@ -84,7 +84,11 @@ public class TradesController(TradesService tradesService, TradeImportService im
     public async Task<IActionResult> Import(IFormFile? file)
     {
         if (file is null || file.Length == 0)
-            return View(new TradeImportViewModel { Error = "Scegli il file CSV con le operazioni." });
+        {
+            var empty = importService.Start();
+            empty.Error = "Scegli il file CSV con le operazioni.";
+            return View(empty);
+        }
 
         await using var stream = file.OpenReadStream();
         var vm = await importService.PreviewAsync(stream, file.FileName);
@@ -92,11 +96,16 @@ public class TradesController(TradesService tradesService, TradeImportService im
     }
 
     [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ImportFromFolder(string? name) =>
+        View(nameof(Import), await importService.PreviewFromFolderAsync(name));
+
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ImportConfirm(TradeImportConfirmRequest request)
     {
-        var (added, feesUpdated) = await importService.ImportAsync(request.Rows);
+        var (added, feesUpdated, deletedFile) = await importService.ConfirmAsync(request);
         var message = added == 1 ? "1 trade importato." : $"{added} trade importati.";
         if (feesUpdated > 0) message += feesUpdated == 1 ? " Commissioni aggiunte a 1 trade." : $" Commissioni aggiunte a {feesUpdated} trade.";
+        if (deletedFile is not null) message += $" File {deletedFile} cancellato.";
         TempData["Success"] = message;
         return RedirectToAction(nameof(Index));
     }
