@@ -48,12 +48,21 @@ builder.Services.AddScoped<PortfolioService>();
 builder.Services.AddScoped<TradesService>();
 builder.Services.AddScoped<PacService>();
 builder.Services.AddScoped<DemoDataService>();
+builder.Services.AddScoped<DbBackupService>();
 
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    // Backup prima di qualunque migrazione, così c'è sempre una copia dello stato precedente.
+    if (!isDemo)
+    {
+        var backupFolder = DbBackupService.ResolveFolder(
+            builder.Configuration["FinManager:BackupFolder"], dataFolder, Environment.GetEnvironmentVariable("OneDrive"));
+        var keep = builder.Configuration.GetValue("FinManager:BackupKeep", DbBackupService.DefaultKeep);
+        await scope.ServiceProvider.GetRequiredService<DbBackupService>().BackupAsync(dbPath, backupFolder, keep);
+    }
     db.Database.Migrate();
     if (isDemo)
         await scope.ServiceProvider.GetRequiredService<DemoDataService>().SeedIfEmptyAsync();
