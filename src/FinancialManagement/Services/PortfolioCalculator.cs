@@ -7,15 +7,27 @@ public static class PortfolioCalculator
 {
     public static PositionViewModel Calculate(Instrument instrument, IEnumerable<Trade> trades, decimal? currentPrice)
     {
-        var buys = trades.Where(t => t.Direction == TradeDirection.Buy).ToList();
-        var sells = trades.Where(t => t.Direction == TradeDirection.Sell).ToList();
+        var ordered = trades.OrderBy(t => t.EntryDate).ThenBy(t => t.Id).ToList();
+        decimal totalBoughtQty = ordered.Where(t => t.Direction == TradeDirection.Buy).Sum(t => t.Quantity);
 
-        decimal totalBoughtQty = buys.Sum(t => t.Quantity);
-        decimal totalInvested = buys.Sum(t => t.EntryPrice * t.Quantity);
-        decimal pmc = totalBoughtQty > 0 ? totalInvested / totalBoughtQty : 0;
-
-        decimal totalSoldQty = sells.Sum(t => t.Quantity);
-        decimal openQty = totalBoughtQty - totalSoldQty;
+        // Costo medio ponderato progressivo, come i broker: ogni acquisto (commissioni comprese) aggiorna il prezzo
+        // medio, ogni vendita toglie quote al prezzo medio del momento senza cambiarlo.
+        decimal openQty = 0, openCost = 0, pmc = 0, realizedPnl = 0;
+        foreach (var t in ordered)
+        {
+            if (t.Direction == TradeDirection.Buy)
+            {
+                openQty += t.Quantity;
+                openCost += t.EntryPrice * t.Quantity + t.Fee;
+                if (openQty > 0) pmc = openCost / openQty;
+            }
+            else
+            {
+                realizedPnl += (t.ExitPrice ?? t.EntryPrice) * t.Quantity - t.Fee - pmc * t.Quantity;
+                openQty -= t.Quantity;
+                openCost = pmc * Math.Max(openQty, 0);
+            }
+        }
 
         decimal currentInvested = pmc * openQty;
         decimal currentValue = currentPrice.HasValue ? currentPrice.Value * openQty : 0;
@@ -23,8 +35,6 @@ public static class PortfolioCalculator
         decimal unrealizedPnlPct = currentInvested > 0 && currentPrice.HasValue
             ? unrealizedPnl / currentInvested * 100
             : 0;
-
-        decimal realizedPnl = sells.Sum(t => (t.ExitPrice ?? t.EntryPrice) * t.Quantity) - pmc * totalSoldQty;
 
         return new PositionViewModel
         {

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FinancialManagement.Services;
 
 // Import dei trade da un file CSV di operazioni, come quelli che esportano broker e banche.
-// Le colonne si riconoscono per nome (data, tipo, ISIN, quantità, prezzo; facoltativi importo, nome, id),
+// Le colonne si riconoscono per nome (data, tipo, ISIN, quantità, prezzo; facoltativi importo, commissioni, nome, id),
 // il separatore può essere virgola, punto e virgola o tab. Si leggono solo acquisti e vendite.
 // Lo strumento si riconosce dall'ISIN e deve già esistere in Strumenti.
 // Un trade importato porta in Note "IMP <id>", così un secondo import dello stesso file non lo duplica.
@@ -40,12 +40,12 @@ public class TradeImportService(AppDbContext db)
     }
 
     // Salva solo le righe che, ricontrollate adesso, sono ancora nuove: il form dell'anteprima non è fidato.
-    public async Task<int> ImportAsync(IReadOnlyList<TradeImportRow> selected)
+    public async Task<(int Added, int FeesUpdated)> ImportAsync(IReadOnlyList<TradeImportRow> selected)
     {
         var rows = selected.Select(r => new TradeImportRow
         {
             TransactionId = r.TransactionId, Date = r.Date, IsSell = r.IsSell, Isin = r.Isin,
-            Name = r.Name, Shares = Math.Abs(r.Shares), Price = r.Price, Amount = r.Amount,
+            Name = r.Name, Shares = Math.Abs(r.Shares), Price = r.Price, Amount = r.Amount, Fee = Math.Abs(r.Fee),
         }).ToList();
 
         var instruments = await ClassifyAsync(rows);
@@ -60,13 +60,21 @@ public class TradeImportService(AppDbContext db)
                 EntryDate = row.Date.ToDateTime(TimeOnly.MinValue),
                 EntryPrice = row.Price,
                 Quantity = row.Shares,
+                Fee = row.Fee,
                 Notes = NotePrefix + row.TransactionId,
                 CreatedAt = DateTime.UtcNow,
             });
         }
 
+        var feeUpdates = rows.Where(r => r.Status == ImportRowStatus.FeeUpdate && r.ExistingTradeId is not null).ToList();
+        foreach (var row in feeUpdates)
+        {
+            var trade = await db.Trades.FindAsync(row.ExistingTradeId);
+            if (trade is not null && trade.Fee == 0) trade.Fee = row.Fee;
+        }
+
         await db.SaveChangesAsync();
-        return toAdd.Count;
+        return (toAdd.Count, feeUpdates.Count);
     }
 
     private async Task<Dictionary<string, Instrument>> ClassifyAsync(List<TradeImportRow> rows)
@@ -85,12 +93,12 @@ public class TradeImportService(AppDbContext db)
         var minDate = rows.Count > 0 ? rows.Min(r => r.Date).ToDateTime(TimeOnly.MinValue) : DateTime.MinValue;
         var existing = await db.Trades
             .Where(t => t.EntryDate >= minDate)
-            .Select(t => new { t.InstrumentId, t.EntryDate, t.Quantity, t.Direction, t.Notes })
+            .Select(t => new { t.Id, t.InstrumentId, t.EntryDate, t.Quantity, t.Direction, t.Notes, t.Fee })
             .ToListAsync();
-        var importedIds = existing
+        var importedById = existing
             .Where(t => t.Notes != null && t.Notes.StartsWith(NotePrefix))
-            .Select(t => t.Notes![NotePrefix.Length..].Trim())
-            .ToHashSet();
+            .GroupBy(t => t.Notes![NotePrefix.Length..].Trim())
+            .ToDictionary(g => g.Key, g => g.First());
 
         foreach (var row in rows)
         {
@@ -109,12 +117,15 @@ public class TradeImportService(AppDbContext db)
             row.Ticker = instrument.Ticker;
             var direction = row.IsSell ? TradeDirection.Sell : TradeDirection.Buy;
             // Già presente: importato prima (stesso transaction_id) oppure inserito a mano con stessi strumento, giorno e quote.
-            var duplicate = importedIds.Contains(row.TransactionId)
-                || existing.Any(t => t.InstrumentId == instrument.Id
-                                     && t.Direction == direction
-                                     && DateOnly.FromDateTime(t.EntryDate) == row.Date
-                                     && Math.Abs(t.Quantity - row.Shares) < QuantityTolerance);
-            row.Status = duplicate ? ImportRowStatus.Duplicate
+            var match = importedById.GetValueOrDefault(row.TransactionId)
+                ?? existing.FirstOrDefault(t => t.InstrumentId == instrument.Id
+                                                && t.Direction == direction
+                                                && DateOnly.FromDateTime(t.EntryDate) == row.Date
+                                                && Math.Abs(t.Quantity - row.Shares) < QuantityTolerance);
+            row.ExistingTradeId = match?.Id;
+            // Un trade già presente senza commissioni le riceve dal file: utile per i trade importati prima che si leggessero.
+            row.Status = match is not null && match.Fee == 0 && row.Fee > 0 ? ImportRowStatus.FeeUpdate
+                : match is not null ? ImportRowStatus.Duplicate
                 : lastManualByInstrument.TryGetValue(instrument.Id, out var last) && row.Date <= last ? ImportRowStatus.BeforeLastTrade
                 : ImportRowStatus.New;
         }
@@ -165,6 +176,7 @@ public class TradeImportService(AppDbContext db)
                     Shares = Math.Abs(ParseNumber(Get(record, "quantità"))),
                     Price = Math.Abs(ParseNumber(Get(record, "prezzo"))),
                     Amount = Math.Abs(ParseNumber(Get(record, "importo"))),
+                    Fee = Math.Abs(ParseNumber(Get(record, "commissioni"))),
                 };
                 if (row.Amount == 0) row.Amount = Math.Round(row.Shares * row.Price, 2);
                 // Senza un id nel file, se ne ricava uno stabile dai dati della riga: serve a non importarla due volte.
@@ -190,6 +202,7 @@ public class TradeImportService(AppDbContext db)
         ["prezzo"] = ["price", "unitprice", "prezzo", "prezzounitario"],
         ["importo"] = ["amount", "total", "value", "importo", "controvalore"],
         ["nome"] = ["name", "description", "nome", "descrizione", "titolo"],
+        ["commissioni"] = ["fee", "fees", "commission", "commissions", "commissione", "commissioni", "costi"],
         ["id"] = ["transactionid", "orderid", "id", "riferimento"],
     };
     private static readonly string[] RequiredFields = ["data", "tipo", "isin", "quantità", "prezzo"];

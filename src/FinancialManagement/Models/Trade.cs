@@ -35,6 +35,10 @@ public class Trade
     [Column(TypeName = "decimal(18,8)")]
     public decimal? ExitCapital { get; set; }
 
+    // Commissioni pagate per l'operazione (€). Su un acquisto entrano nel costo, su una vendita riducono il ricavo.
+    [Column(TypeName = "decimal(18,8)")]
+    public decimal Fee { get; set; }
+
     public string? Notes { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

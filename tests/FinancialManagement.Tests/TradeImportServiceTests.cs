@@ -133,14 +133,14 @@ public sealed class TradeImportServiceTests : IDisposable
             rows = (await new TradeImportService(db).PreviewAsync(Csv(SampleRows), null)).Rows;
 
         using (var db = NewContext())
-            Assert.Equal(1, await new TradeImportService(db).ImportAsync(rows));
+            Assert.Equal((1, 0), await new TradeImportService(db).ImportAsync(rows));
 
         // Stesso file una seconda volta: niente doppioni, nemmeno se il form insiste.
         using (var db = NewContext())
         {
             var again = await new TradeImportService(db).PreviewAsync(Csv(SampleRows), null);
             Assert.Equal(ImportRowStatus.Duplicate, again.Rows.Single(r => r.TransactionId == "tx-1").Status);
-            Assert.Equal(0, await new TradeImportService(db).ImportAsync(rows));
+            Assert.Equal((0, 0), await new TradeImportService(db).ImportAsync(rows));
         }
 
         using var check = NewContext();
@@ -155,5 +155,37 @@ public sealed class TradeImportServiceTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+
+    [Fact]
+    public async Task Fees_AreSavedOnNewTradesAndAddedToTradesThatHadNone()
+    {
+        const string header = "date,type,isin,shares,price,fee,transaction_id\n";
+        var withoutFee = header + $"2026-11-03,BUY,{WorldIsin},1,100,,tx-1\n";
+        var withFee = header + $"2026-11-03,BUY,{WorldIsin},1,100,1,tx-1\n" + $"2026-11-04,BUY,{WorldIsin},2,100,1.5,tx-2\n";
+
+        // Prima import senza commissioni (come i trade importati prima di questa funzione).
+        using (var db = NewContext())
+        {
+            var service = new TradeImportService(db);
+            await service.ImportAsync((await service.PreviewAsync(new MemoryStream(Encoding.UTF8.GetBytes(withoutFee)), null)).Rows);
+        }
+
+        using (var db = NewContext())
+        {
+            var service = new TradeImportService(db);
+            var preview = await service.PreviewAsync(new MemoryStream(Encoding.UTF8.GetBytes(withFee)), null);
+            Assert.Equal(ImportRowStatus.FeeUpdate, preview.Rows.Single(r => r.TransactionId == "tx-1").Status);
+            Assert.Equal(ImportRowStatus.New, preview.Rows.Single(r => r.TransactionId == "tx-2").Status);
+            Assert.Equal((1, 1), await service.ImportAsync(preview.RowsToSave.ToList()));
+        }
+
+        using var check = NewContext();
+        var fees = await check.Trades.OrderBy(t => t.EntryDate).Select(t => t.Fee).ToListAsync();
+        Assert.Equal([1m, 1.5m], fees);
+
+        // Una terza volta non cambia più niente.
+        var again = await new TradeImportService(check).PreviewAsync(new MemoryStream(Encoding.UTF8.GetBytes(withFee)), null);
+        Assert.All(again.Rows, r => Assert.Equal(ImportRowStatus.Duplicate, r.Status));
     }
 }
