@@ -43,7 +43,7 @@ I built it for my own investing, and I use it every month. The UI is in Italian.
 | Backend | ASP.NET Core 10 MVC, C# |
 | Data | EF Core 10 + SQLite, code-first migrations applied at startup |
 | Frontend | Razor views, Tailwind CSS 3, vanilla JS (no framework) |
-| Tests | xUnit, SQLite in-memory for data tests |
+| Tests | xUnit, SQLite in-memory and on-disk for data tests |
 | CI | GitHub Actions: Tailwind build, `dotnet build`, `dotnet test` |
 | Packaging | `dotnet publish` single-file, self-contained `win-x64` exe |
 
@@ -95,6 +95,10 @@ Then open http://localhost:5099.
   prices and a €300/month PAC. Your real database is never opened.
 - **Data** lives in `%LOCALAPPDATA%\FinManager` on Windows and `~/.local/share/FinManager` on Linux/macOS. You
   can change the folder with `FinManager:DataFolder` in `appsettings.json`.
+
+- **Backups**: on every start the app writes a consistent copy of the database (`VACUUM INTO`) to
+  `OneDrive\FinManager-backup` when OneDrive is set up, otherwise to `backup/` next to the data, and keeps the
+  last 30. Change it with `FinManager:BackupFolder` and `FinManager:BackupKeep`.
 
 ### Tests
 
