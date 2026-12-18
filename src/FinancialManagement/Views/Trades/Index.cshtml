@@ -13,7 +13,10 @@
             <h1 class="page-title">Trade</h1>
             <p class="page-subtitle mt-1">@Model.Trades.Count @(Model.Trades.Count == 1 ? "operazione" : "operazioni")</p>
         </div>
-        <a href="/Trades/Create" class="btn-primary">+ Nuovo Trade</a>
+        <div class="flex items-center gap-2">
+            <a href="/Trades/Import" class="btn-ghost">Importa da Trade Republic</a>
+            <a href="/Trades/Create" class="btn-primary">+ Nuovo Trade</a>
+        </div>
     </div>
 
     @if (TempData["Success"] is string msg)

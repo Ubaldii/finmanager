@@ -49,6 +49,7 @@ builder.Services.AddScoped<TradesService>();
 builder.Services.AddScoped<PacService>();
 builder.Services.AddScoped<DemoDataService>();
 builder.Services.AddScoped<DbBackupService>();
+builder.Services.AddScoped<TradeImportService>();
 
 var app = builder.Build();
 

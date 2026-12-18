@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FinancialManagement.Controllers;
 
-public class TradesController(TradesService tradesService) : Controller
+public class TradesController(TradesService tradesService, TradeImportService importService) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(string filter = "all", string ticker = "")
@@ -72,6 +72,30 @@ public class TradesController(TradesService tradesService) : Controller
         var trade = await tradesService.DeleteAsync(id);
         if (trade is null) return NotFound();
         TempData["Success"] = "Trade eliminato.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public IActionResult Import() => View(new TradeImportViewModel());
+
+    // Anteprima: legge il CSV e mostra cosa verrebbe importato, senza salvare niente.
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(10_000_000)]
+    public async Task<IActionResult> Import(IFormFile? file)
+    {
+        if (file is null || file.Length == 0)
+            return View(new TradeImportViewModel { Error = "Scegli il file CSV esportato da Trade Republic." });
+
+        await using var stream = file.OpenReadStream();
+        var vm = await importService.PreviewAsync(stream, file.FileName);
+        return View(vm);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ImportConfirm(TradeImportConfirmRequest request)
+    {
+        var saved = await importService.ImportAsync(request.Rows);
+        TempData["Success"] = saved == 1 ? "1 trade importato." : $"{saved} trade importati.";
         return RedirectToAction(nameof(Index));
     }
 }

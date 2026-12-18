@@ -1,0 +1,138 @@
+@model FinancialManagement.ViewModels.TradeImportViewModel
+@{
+    ViewData["Title"] = "Importa trade";
+    string Qty(decimal v) => v.ToString("0.########");
+    (string Label, string Css) StatusBadge(ImportRowStatus s) => s switch
+    {
+        ImportRowStatus.New               => ("Nuovo", "bg-positive/15 text-positive"),
+        ImportRowStatus.Duplicate         => ("Già presente", "bg-bg-surface text-text-muted"),
+        ImportRowStatus.BeforeLastTrade   => ("Saltato: prima dell'ultimo trade", "bg-bg-surface text-text-muted"),
+        ImportRowStatus.UnknownInstrument => ("Strumento non in app", "bg-negative/10 text-negative"),
+        _                                 => ("Non supportato", "bg-bg-surface text-text-muted"),
+    };
+    var newRows = Model.NewRows.ToList();
+}
+
+<div class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-8">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+            <a href="/Trades" class="text-sm text-text-muted hover:text-accent">← Trade</a>
+            <h1 class="page-title mt-1">Importa da Trade Republic</h1>
+            <p class="page-subtitle mt-1">
+                Carica l'export "Esportazione operazioni.csv" (app Trade Republic → Profilo → Documenti → Esporta operazioni).
+                Vengono letti solo acquisti e vendite; quelli già presenti vengono saltati.
+            </p>
+        </div>
+    </div>
+
+    <form method="post" action="/Trades/Import" enctype="multipart/form-data" class="card flex flex-wrap items-center gap-3 mb-6">
+        @Html.AntiForgeryToken()
+        <input type="file" name="file" accept=".csv,text/csv" required
+               class="text-sm text-text-secondary file:mr-3 file:btn-ghost file:cursor-pointer" />
+        <button type="submit" class="btn-primary">Mostra anteprima</button>
+        @if (Model.FileName is not null)
+        {
+            <span class="text-xs text-text-muted">File: @Model.FileName</span>
+        }
+    </form>
+
+    @if (Model.Error is not null)
+    {
+        <div class="mb-6 px-4 py-3 rounded-lg bg-negative/10 border border-negative/30 text-negative text-sm">@Model.Error</div>
+    }
+
+    @if (Model.Rows.Any())
+    {
+        <div class="flex flex-wrap gap-3 mb-4 text-sm">
+            <span class="px-3 py-1 rounded-full bg-positive/15 text-positive">@Model.CountOf(ImportRowStatus.New) nuovi</span>
+            <span class="px-3 py-1 rounded-full bg-bg-surface text-text-muted">@Model.CountOf(ImportRowStatus.Duplicate) già presenti</span>
+            @if (Model.CountOf(ImportRowStatus.BeforeLastTrade) > 0)
+            {
+                <span class="px-3 py-1 rounded-full bg-bg-surface text-text-muted">@Model.CountOf(ImportRowStatus.BeforeLastTrade) saltati</span>
+            }
+            @if (Model.CountOf(ImportRowStatus.UnknownInstrument) > 0)
+            {
+                <span class="px-3 py-1 rounded-full bg-negative/10 text-negative">@Model.CountOf(ImportRowStatus.UnknownInstrument) con strumento da aggiungere</span>
+            }
+            @if (Model.CountOf(ImportRowStatus.Unsupported) > 0)
+            {
+                <span class="px-3 py-1 rounded-full bg-bg-surface text-text-muted">@Model.CountOf(ImportRowStatus.Unsupported) non supportati (crypto)</span>
+            }
+        </div>
+
+        @if (Model.CountOf(ImportRowStatus.BeforeLastTrade) > 0)
+        {
+            <p class="text-sm text-text-muted mb-2">
+                Le righe con data fino all'ultimo trade che hai già inserito a mano per lo stesso strumento vengono saltate:
+                quei trade sono già nell'app (magari con quote stimate) e importarli li duplicherebbe.
+            </p>
+        }
+        @if (Model.CountOf(ImportRowStatus.UnknownInstrument) > 0)
+        {
+            <p class="text-sm text-text-muted mb-4">
+                Gli strumenti segnati in rosso non sono ancora in <a href="/Instruments" class="text-accent hover:underline">Strumenti</a>:
+                aggiungili con il loro ISIN e ricarica il file per importare anche quei trade.
+            </p>
+        }
+
+        <form method="post" action="/Trades/ImportConfirm">
+            @Html.AntiForgeryToken()
+            <div class="card overflow-x-auto p-0 mb-6">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b border-bg-border">
+                            <th class="table-header text-left">Data</th>
+                            <th class="table-header text-left">Strumento</th>
+                            <th class="table-header text-center">Tipo</th>
+                            <th class="table-header text-right">Quote</th>
+                            <th class="table-header text-right">Prezzo</th>
+                            <th class="table-header text-right">Importo</th>
+                            <th class="table-header text-left">Esito</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.Rows)
+                        {
+                            var (label, css) = StatusBadge(row.Status);
+                            <tr class="@(row.Status == ImportRowStatus.New ? "" : "opacity-60")">
+                                <td class="table-cell font-mono text-xs text-text-muted">@row.Date.ToString("dd/MM/yyyy")</td>
+                                <td class="table-cell">
+                                    <span class="font-mono font-semibold">@(row.Ticker ?? row.Isin)</span>
+                                    <span class="text-xs text-text-muted ml-1">@row.Name</span>
+                                </td>
+                                <td class="table-cell text-center">
+                                    <span class="text-xs px-2 py-0.5 rounded font-bold @(row.IsSell ? "bg-negative/15 text-negative" : "bg-positive/15 text-positive")">
+                                        @(row.IsSell ? "VENDITA" : "ACQUISTO")
+                                    </span>
+                                </td>
+                                <td class="table-cell text-right font-mono text-sm">@Qty(row.Shares)</td>
+                                <td class="table-cell text-right font-mono text-sm">@row.Price.ToString("N4")</td>
+                                <td class="table-cell text-right font-mono text-sm">€@row.Amount.ToString("N2")</td>
+                                <td class="table-cell"><span class="text-xs px-2 py-0.5 rounded @css">@label</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @for (var i = 0; i < newRows.Count; i++)
+            {
+                var r = newRows[i];
+                <input type="hidden" name="Rows[@i].TransactionId" value="@r.TransactionId" />
+                <input type="hidden" name="Rows[@i].Date" value="@r.Date.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="Rows[@i].IsSell" value="@(r.IsSell ? "true" : "false")" />
+                <input type="hidden" name="Rows[@i].Isin" value="@r.Isin" />
+                <input type="hidden" name="Rows[@i].Name" value="@r.Name" />
+                <input type="hidden" name="Rows[@i].Shares" value="@r.Shares.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                <input type="hidden" name="Rows[@i].Price" value="@r.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                <input type="hidden" name="Rows[@i].Amount" value="@r.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+            }
+
+            <div class="flex justify-end">
+                <button type="submit" class="btn-primary" @(newRows.Count == 0 ? "disabled" : null)>
+                    Importa @newRows.Count @(newRows.Count == 1 ? "trade" : "trade")
+                </button>
+            </div>
+        </form>
+    }
+</div>
