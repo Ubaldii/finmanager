@@ -103,7 +103,7 @@ public class PacService(AppDbContext db, PriceService priceService)
         await db.SaveChangesAsync();
     }
 
-    // Solo ETF: le azioni (es. Nvidia) e le crypto sono gestite fuori da FinManager.
+    // Solo ETF: le azioni singole non fanno parte del PAC e non hanno un peso obiettivo.
     private async Task<List<EtfPosition>> GetPositionsAsync()
     {
         var etfs = await db.Instruments
