@@ -14,7 +14,7 @@ namespace FinancialManagement.Services;
 // Un trade importato porta in Note "IMP <id>", così un secondo import dello stesso file non lo duplica.
 // I trade inseriti a mano (o salvati dal calcolatore PAC) non hanno l'id e spesso hanno quote e prezzi stimati:
 // per non duplicarli, le righe fino all'ultimo trade già nell'app per quello strumento si saltano.
-public class TradeImportService(AppDbContext db)
+public class TradeImportService(AppDbContext db, DbBackupService? backup = null)
 {
     public const string NotePrefix = "IMP ";
     private const decimal QuantityTolerance = 0.000001m;
@@ -74,6 +74,9 @@ public class TradeImportService(AppDbContext db)
         }
 
         await db.SaveChangesAsync();
+        // Subito dopo un import che ha cambiato qualcosa, il backup si aggiorna con i trade nuovi.
+        if ((toAdd.Count > 0 || feeUpdates.Count > 0) && backup is not null)
+            await backup.BackupAsync();
         return (toAdd.Count, feeUpdates.Count);
     }
 
