@@ -38,7 +38,7 @@ public sealed class TradeImportServiceTests : IDisposable
     private static readonly string[] SampleRows =
     [
         Row("2026-11-03", "TRADING", "BUY", "FUND", "iShares Core MSCI World", WorldIsin, "0.5", "110.5", "-55.25", "tx-1"),
-        Row("2026-11-04", "TRADING", "SELL", "STOCK", "NVIDIA", "US67066G1040", "-1", "150", "150", "tx-2"),
+        Row("2026-11-04", "TRADING", "SELL", "STOCK", "Apple", "US0378331005", "-1", "150", "150", "tx-2"),
         Row("2026-11-05", "TRADING", "BUY", "CRYPTO", "Ethereum", "XF000ETH0019", "0.01", "3000", "-30", "tx-3"),
         Row("2026-11-06", "CASH", "CUSTOMER_INBOUND", "", "", "", "", "", "100", "tx-4"),
     ];
@@ -90,7 +90,7 @@ public sealed class TradeImportServiceTests : IDisposable
     {
         using (var db = NewContext())
         {
-            db.Instruments.Add(new Instrument { Ticker = "NVDA", Name = "NVIDIA", ISIN = "US67066G1040", Type = InstrumentType.Stock });
+            db.Instruments.Add(new Instrument { Ticker = "AAPL", Name = "Apple", ISIN = "US0378331005", Type = InstrumentType.Stock });
             db.Trades.Add(new Trade { InstrumentId = db.Instruments.Single(i => i.ISIN == WorldIsin).Id, Direction = TradeDirection.Buy, EntryDate = new DateTime(2026, 11, 3), EntryPrice = 100, Quantity = 2 });
             await db.SaveChangesAsync();
         }
@@ -99,11 +99,11 @@ public sealed class TradeImportServiceTests : IDisposable
         var vm = await new TradeImportService(db2).PreviewAsync(Csv(
             Row("2026-11-03", "TRADING", "BUY", "FUND", "World", WorldIsin, "0.5", "110", "-55", "tx-a"),
             Row("2026-11-04", "TRADING", "BUY", "FUND", "World", WorldIsin, "0.5", "111", "-55.5", "tx-b"),
-            Row("2026-10-01", "TRADING", "BUY", "STOCK", "NVIDIA", "US67066G1040", "1", "150", "-150", "tx-c")), null);
+            Row("2026-10-01", "TRADING", "BUY", "STOCK", "Apple", "US0378331005", "1", "150", "-150", "tx-c")), null);
 
         Assert.Equal(ImportRowStatus.BeforeLastTrade, vm.Rows.Single(r => r.TransactionId == "tx-a").Status);
         Assert.Equal(ImportRowStatus.New, vm.Rows.Single(r => r.TransactionId == "tx-b").Status);
-        // NVIDIA non ha trade inseriti a mano: si importa anche se è più vecchio.
+        // Apple non ha trade inseriti a mano: si importa anche se è più vecchio.
         Assert.Equal(ImportRowStatus.New, vm.Rows.Single(r => r.TransactionId == "tx-c").Status);
     }
 
