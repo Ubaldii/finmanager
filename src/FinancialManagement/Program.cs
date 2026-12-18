@@ -53,6 +53,10 @@ builder.Services.AddScoped<TradesService>();
 builder.Services.AddScoped<PacService>();
 builder.Services.AddScoped<DemoDataService>();
 builder.Services.AddScoped<DbBackupService>();
+// Destinazione del backup: in modalità demo nessuna, il DB finto non si salva.
+if (!isDemo)
+    builder.Services.AddSingleton(new BackupTarget(dbPath, DbBackupService.ResolveFolder(
+        builder.Configuration["FinManager:BackupFolder"], dataFolder, Environment.GetEnvironmentVariable("OneDrive"))));
 builder.Services.AddScoped<TradeImportService>();
 
 var app = builder.Build();
@@ -63,10 +67,7 @@ using (var scope = app.Services.CreateScope())
     // Backup prima di qualunque migrazione, così c'è sempre una copia dello stato precedente.
     if (!isDemo)
     {
-        var backupFolder = DbBackupService.ResolveFolder(
-            builder.Configuration["FinManager:BackupFolder"], dataFolder, Environment.GetEnvironmentVariable("OneDrive"));
-        var keep = builder.Configuration.GetValue("FinManager:BackupKeep", DbBackupService.DefaultKeep);
-        await scope.ServiceProvider.GetRequiredService<DbBackupService>().BackupAsync(dbPath, backupFolder, keep);
+        await scope.ServiceProvider.GetRequiredService<DbBackupService>().BackupAsync();
     }
     db.Database.Migrate();
     if (isDemo)

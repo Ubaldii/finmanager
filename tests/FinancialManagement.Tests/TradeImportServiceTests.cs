@@ -188,4 +188,21 @@ public sealed class TradeImportServiceTests : IDisposable
         var again = await new TradeImportService(check).PreviewAsync(new MemoryStream(Encoding.UTF8.GetBytes(withFee)), null);
         Assert.All(again.Rows, r => Assert.Equal(ImportRowStatus.Duplicate, r.Status));
     }
+
+    [Fact]
+    public async Task Import_RefreshesTheBackupWhenSomethingChanged()
+    {
+        var backupDir = Path.Combine(_dir, "backup");
+        using var db = NewContext();
+        var backup = new DbBackupService(db, Microsoft.Extensions.Logging.Abstractions.NullLogger<DbBackupService>.Instance,
+            new BackupTarget(_dbPath, backupDir));
+        var service = new TradeImportService(db, backup);
+
+        var preview = await service.PreviewAsync(Csv(SampleRows), null);
+        Assert.Equal((0, 0), await service.ImportAsync([]));
+        Assert.False(File.Exists(Path.Combine(backupDir, DbBackupService.FileName)));
+
+        await service.ImportAsync(preview.RowsToSave.ToList());
+        Assert.True(File.Exists(Path.Combine(backupDir, DbBackupService.FileName)));
+    }
 }

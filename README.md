@@ -96,9 +96,9 @@ Then open http://localhost:5099.
 - **Data** lives in `%LOCALAPPDATA%\FinManager` on Windows and `~/.local/share/FinManager` on Linux/macOS. You
   can change the folder with `FinManager:DataFolder` in `appsettings.json`.
 
-- **Backups**: on every start the app writes a consistent copy of the database (`VACUUM INTO`) to
-  `OneDrive\FinManager-backup` when OneDrive is set up, otherwise to `backup/` next to the data, and keeps the
-  last 30. Change it with `FinManager:BackupFolder` and `FinManager:BackupKeep`.
+- **Backup**: on every start and after every import the app writes a consistent copy of the database
+  (`VACUUM INTO`) to a single `financial-backup.db`, overwritten each time, in `OneDrive\FinManager-backup`
+  when OneDrive is set up, otherwise in `backup/` next to the data. Change the folder with `FinManager:BackupFolder`.
 
 ### Tests
 

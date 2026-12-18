@@ -46,19 +46,31 @@ public sealed class DbBackupServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Backup_KeepsOnlyTheMostRecent()
+    public async Task Backup_IsASingleFileOverwrittenEachTime_AndOldDatedCopiesGo()
     {
         using (var db = NewContext()) db.Database.Migrate();
+        Directory.CreateDirectory(_backupDir);
+        File.WriteAllText(Path.Combine(_backupDir, "financial-20261203-090000.db"), "vecchio");
+        File.WriteAllText(Path.Combine(_backupDir, "altro.txt"), "non mio");
 
         using (var db = NewContext())
         {
             var service = new DbBackupService(db, NullLogger<DbBackupService>.Instance);
-            for (var i = 0; i < 5; i++)
-                await service.BackupAsync(_dbPath, _backupDir, keep: 3, now: new DateTime(2026, 12, 1 + i, 9, 0, 0));
+            await service.BackupAsync(_dbPath, _backupDir);
+            db.Instruments.Add(new Instrument { Ticker = "NEW", Name = "Nuovo", Type = InstrumentType.ETF });
+            await db.SaveChangesAsync();
+            await service.BackupAsync(_dbPath, _backupDir);
         }
 
         var files = Directory.GetFiles(_backupDir).Select(Path.GetFileName).Order().ToList();
-        Assert.Equal(["financial-20261203-090000.db", "financial-20261204-090000.db", "financial-20261205-090000.db"], files);
+        Assert.Equal(["altro.txt", "financial-backup.db"], files);
+
+        // Il file sovrascritto contiene lo stato più recente.
+        using var copy = new SqliteConnection($"Data Source={Path.Combine(_backupDir, "financial-backup.db")};Mode=ReadOnly;Pooling=False");
+        copy.Open();
+        using var cmd = copy.CreateCommand();
+        cmd.CommandText = "select count(*) from Instruments where Ticker = 'NEW'";
+        Assert.Equal(1L, cmd.ExecuteScalar());
     }
 
     [Fact]
