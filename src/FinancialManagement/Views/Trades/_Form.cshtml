@@ -81,6 +81,14 @@
             </div>
         </div>
 
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label asp-for="Trade.Fee" class="block text-xs text-text-muted mb-1.5">Commissioni (€)</label>
+                <input asp-for="Trade.Fee" type="text" inputmode="decimal" class="input font-mono" placeholder="0,00" />
+                <span asp-validation-for="Trade.Fee" class="text-xs text-negative mt-1 block"></span>
+            </div>
+        </div>
+
         <div>
             <label asp-for="Trade.Notes" class="block text-xs text-text-muted mb-1.5">Note</label>
             <textarea asp-for="Trade.Notes" class="input h-20 resize-none" placeholder="Note opzionali..."></textarea>

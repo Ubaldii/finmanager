@@ -63,4 +63,33 @@ public class PortfolioCalculatorTests
         Assert.Equal(0m, position.OpenQuantity);
         Assert.Equal(0m, position.UnrealizedPnlPct);
     }
+
+    [Fact]
+    public void Fees_RaiseTheCostAndLowerTheRealizedGain()
+    {
+        var buy = Buy(100m, 10m); buy.Fee = 10m;
+        var sell = Sell(120m, 5m); sell.Fee = 1m;
+
+        var position = PortfolioCalculator.Calculate(Etf, [buy, sell], currentPrice: 101m);
+
+        Assert.Equal(101m, position.PMC);
+        Assert.Equal(505m, position.CurrentInvested);
+        Assert.Equal(0m, position.UnrealizedPnl);
+        Assert.Equal(94m, position.RealizedPnl); // 5 × (120 − 101) − 1
+    }
+
+    [Fact]
+    public void AveragePrice_IsProgressive_ASellDoesNotDiluteLaterBuys()
+    {
+        var b1 = Buy(100m, 10m); b1.EntryDate = new DateTime(2026, 1, 1);
+        var s1 = Sell(120m, 5m); s1.EntryDate = new DateTime(2026, 2, 1);
+        var b2 = Buy(130m, 5m); b2.EntryDate = new DateTime(2026, 3, 1);
+
+        // Passati in disordine: conta la data.
+        var position = PortfolioCalculator.Calculate(Etf, [b2, s1, b1], currentPrice: null);
+
+        Assert.Equal(115m, position.PMC); // (5 × 100 + 5 × 130) / 10
+        Assert.Equal(10m, position.OpenQuantity);
+        Assert.Equal(100m, position.RealizedPnl);
+    }
 }

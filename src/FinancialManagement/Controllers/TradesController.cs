@@ -94,8 +94,10 @@ public class TradesController(TradesService tradesService, TradeImportService im
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ImportConfirm(TradeImportConfirmRequest request)
     {
-        var saved = await importService.ImportAsync(request.Rows);
-        TempData["Success"] = saved == 1 ? "1 trade importato." : $"{saved} trade importati.";
+        var (added, feesUpdated) = await importService.ImportAsync(request.Rows);
+        var message = added == 1 ? "1 trade importato." : $"{added} trade importati.";
+        if (feesUpdated > 0) message += feesUpdated == 1 ? " Commissioni aggiunte a 1 trade." : $" Commissioni aggiunte a {feesUpdated} trade.";
+        TempData["Success"] = message;
         return RedirectToAction(nameof(Index));
     }
 }

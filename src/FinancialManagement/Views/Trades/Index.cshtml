@@ -81,7 +81,7 @@
                 <tbody>
                     @foreach (var t in Model.Trades)
                     {
-                        decimal invested = t.EntryPrice * t.Quantity;
+                        decimal invested = t.EntryPrice * t.Quantity + (t.Direction == TradeDirection.Buy ? t.Fee : -t.Fee);
                         <tr class="hover:bg-bg-hover transition-colors">
                             <td class="table-cell font-mono text-xs text-text-muted">@t.EntryDate.ToString("dd/MM/yyyy")</td>
                             <td class="table-cell">
