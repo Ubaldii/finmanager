@@ -20,10 +20,10 @@ public class PriceService(AppDbContext db, HttpClient http)
 
     public async Task<(int updated, int failed, string message, IReadOnlyList<string> errors)> UpdateAllPricesAsync()
     {
-        // Solo ETF: le azioni (es. Nvidia) e le crypto sono gestite fuori da FinManager.
-        var etfs = await db.Instruments.Where(i => i.Type == InstrumentType.ETF).ToListAsync();
+        // ETF e azioni: JustETF dà quotazioni e storico per entrambi con le stesse API. Le crypto restano fuori.
+        var etfs = await db.Instruments.Where(i => i.ISIN != null && i.ISIN != "").ToListAsync();
         if (etfs.Count == 0)
-            return (0, 0, "Nessun ETF da aggiornare.", []);
+            return (0, 0, "Nessuno strumento da aggiornare.", []);
 
         var today = DateTime.UtcNow.Date;
         var updatedToday = await db.PriceSnapshots
@@ -187,7 +187,7 @@ public class PriceService(AppDbContext db, HttpClient http)
     private async Task<int> FillMissingEntryPricesAsync()
     {
         var trades = await db.Trades
-            .Where(t => t.EntryPrice <= 0 && t.Instrument.Type == InstrumentType.ETF)
+            .Where(t => t.EntryPrice <= 0)
             .ToListAsync();
 
         var filled = 0;
@@ -217,23 +217,48 @@ public class PriceService(AppDbContext db, HttpClient http)
         return row is null ? null : (row.Date, row.Close);
     }
 
-    // Nome, ticker e borsa di un ETF su JustETF a partire dall'ISIN. Null se JustETF non conosce l'ISIN.
+    // Nome, ticker, borsa e tipo di un ETF o di un'azione su JustETF a partire dall'ISIN. Null se JustETF non lo conosce.
     public async Task<InstrumentInfo?> GetInstrumentInfoAsync(string isin)
     {
         var escaped = Uri.EscapeDataString(isin);
 
-        // La pagina del profilo ha il titolo "<nome> | <ticker> | <ISIN>"; con un ISIN sconosciuto reindirizza alla ricerca.
-        var html = await http.GetStringAsync($"https://www.justetf.com/it/etf-profile.html?isin={escaped}");
-        var title = Regex.Match(html, "<title>(.*?)</title>", RegexOptions.Singleline).Groups[1].Value;
-        var parts = WebUtility.HtmlDecode(title).Split(" | ", StringSplitOptions.TrimEntries);
-        if (parts.Length < 2 || parts[^1] != isin || parts[0].Length == 0)
-            return null;
+        // Profilo ETF: titolo "<nome> | <ticker> | <ISIN>"; con un ISIN che non è un ETF reindirizza alla ricerca.
+        var parts = await GetTitlePartsAsync($"https://www.justetf.com/it/etf-profile.html?isin={escaped}", isin);
+        var type = InstrumentType.ETF;
+        string? ticker = parts is { Length: >= 3 } ? parts[1] : null;
+        if (parts is null)
+        {
+            // Profilo azione: titolo "<nome> azione | quotazione & grafico | <ISIN>", senza ticker.
+            await Task.Delay(DelayBetweenRequests);
+            parts = await GetTitlePartsAsync($"https://www.justetf.com/it/stock-profiles/{escaped}", isin);
+            if (parts is null) return null;
+            type = InstrumentType.Stock;
+            parts[0] = Regex.Replace(parts[0], @"\s+azione$", "");
+            ticker = SuggestTicker(parts[0]);
+        }
 
         await Task.Delay(DelayBetweenRequests);
         var quote = await http.GetFromJsonAsync<JustEtfQuote>(
             $"https://www.justetf.com/api/etfs/{escaped}/quote?locale=it&currency=EUR&isin={escaped}");
 
-        return new InstrumentInfo(parts[0], parts.Length >= 3 ? parts[1] : isin, quote?.QuoteTradingVenue);
+        return new InstrumentInfo(parts[0], ticker ?? isin, quote?.QuoteTradingVenue, type);
+    }
+
+    private async Task<string[]?> GetTitlePartsAsync(string url, string isin)
+    {
+        using var response = await http.GetAsync(url);
+        if (!response.IsSuccessStatusCode) return null;
+        var html = await response.Content.ReadAsStringAsync();
+        var title = Regex.Match(html, "<title>(.*?)</title>", RegexOptions.Singleline).Groups[1].Value;
+        var parts = WebUtility.HtmlDecode(title).Split(" | ", StringSplitOptions.TrimEntries);
+        return parts.Length >= 2 && parts[^1] == isin && parts[0].Length > 0 ? parts : null;
+    }
+
+    // JustETF non dà il ticker delle azioni: si propone la prima parola del nome, modificabile dalla scheda.
+    public static string SuggestTicker(string name)
+    {
+        var word = new string(name.TakeWhile(char.IsLetterOrDigit).ToArray());
+        return (word.Length > 0 ? word : name)[..Math.Min(8, (word.Length > 0 ? word : name).Length)].ToUpperInvariant();
     }
 
     public async Task<Dictionary<int, PriceSnapshot?>> GetLatestPricesAsync(IEnumerable<int> instrumentIds)
@@ -254,7 +279,7 @@ public class PriceService(AppDbContext db, HttpClient http)
         [property: JsonPropertyName("dtdPrc")] JustEtfValue? DtdPrc,
         [property: JsonPropertyName("quoteTradingVenue")] string? QuoteTradingVenue = null);
 
-    public sealed record InstrumentInfo(string Name, string Ticker, string? Exchange);
+    public sealed record InstrumentInfo(string Name, string Ticker, string? Exchange, InstrumentType Type = InstrumentType.ETF);
 
     private sealed record JustEtfValue([property: JsonPropertyName("raw")] decimal Raw);
 

@@ -82,7 +82,7 @@ public class InstrumentsService(AppDbContext db, PriceService priceService)
             Name = info.Name,
             Ticker = info.Ticker.ToUpperInvariant(),
             Exchange = info.Exchange,
-            Type = InstrumentType.ETF,
+            Type = info.Type,
             CreatedAt = DateTime.UtcNow,
         };
         db.Instruments.Add(instrument);
