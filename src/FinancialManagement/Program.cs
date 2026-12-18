@@ -24,7 +24,11 @@ var isDemo = builder.Configuration.GetValue<bool>("FinManager:Demo");
 var dbPath = Path.Combine(dataFolder, isDemo ? "financial-demo.db" : "financial.db");
 
 // L'indirizzo è uno solo: se FinManager è già aperto, l'exe apre un'altra finestra invece di avviare un secondo server.
-var appUrl = new Uri(builder.Configuration["Urls"]!.Split(';')[0]);
+const string DefaultUrl = "http://localhost:5099";
+// Senza appsettings.json accanto all'exe (es. exe copiato sul Desktop) si usa comunque la porta di sempre.
+if (string.IsNullOrWhiteSpace(builder.Configuration["Urls"]))
+    builder.WebHost.UseUrls(DefaultUrl);
+var appUrl = new Uri((builder.Configuration["Urls"] is { Length: > 0 } urls ? urls : DefaultUrl).Split(';')[0]);
 if (!isDevelopment && IsListening(appUrl))
 {
     OpenWindow(appUrl, dataFolder);
